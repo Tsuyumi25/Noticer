@@ -13,11 +13,11 @@ import { isDesktop } from './viewport.ts'
 const { data: conflicts } = useQuery(conflictsQuery)
 
 type Tab = { to: string; icon: Component; label: MessageKey }
-const before: Tab[] = [
+const tabs: Tab[] = [
   { to: '/', icon: House, label: 'nav.home' },
   { to: '/journal', icon: BookOpen, label: 'nav.journal' },
+  { to: '/settings', icon: Settings, label: 'nav.settings' },
 ]
-const after: Tab[] = [{ to: '/settings', icon: Settings, label: 'nav.settings' }]
 const quickNote = ref(false)
 
 // On a past day of the journal, a note starts at that day's version of now: what you add there fills in that day.
@@ -36,7 +36,7 @@ function openQuickNote() {
     <header v-if="isDesktop" class="flex h-14 shrink-0 items-center gap-1 border-b border-zinc-200 bg-white px-4">
       <span class="mr-4 text-base font-bold">💧 Noticer</span>
       <RouterLink
-        v-for="tab in [...before, ...after]"
+        v-for="tab in tabs"
         :key="tab.to"
         :to="tab.to"
         class="flex h-11 items-center gap-2 rounded-lg px-3 text-sm text-zinc-600 hover:bg-zinc-100"
@@ -76,7 +76,7 @@ function openQuickNote() {
     class="fixed inset-x-0 bottom-0 z-10 flex border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
   >
     <RouterLink
-      v-for="tab in before"
+      v-for="tab in tabs"
       :key="tab.to"
       :to="tab.to"
       class="flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs text-zinc-500"
@@ -93,20 +93,15 @@ function openQuickNote() {
       </span>
       {{ t(tab.label) }}
     </RouterLink>
-    <button class="flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs text-zinc-500" @click="openQuickNote">
-      <span class="flex h-7 w-11 items-center justify-center rounded-full bg-indigo-600 text-white"><Plus :size="20" /></span>
-      {{ t('nav.quickNote') }}
-    </button>
-    <RouterLink
-      v-for="tab in after"
-      :key="tab.to"
-      :to="tab.to"
-      class="flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs text-zinc-500"
-      exact-active-class="!text-indigo-600 font-semibold"
-    >
-      <component :is="tab.icon" :size="22" />
-      {{ t(tab.label) }}
-    </RouterLink>
+    <span class="my-3 w-px shrink-0 bg-zinc-200" />
+    <div class="flex h-16 shrink-0 items-center px-4">
+      <button
+        class="flex h-12 items-center gap-1.5 rounded-full bg-indigo-600 px-4 text-sm font-semibold text-white shadow-md shadow-indigo-600/30"
+        @click="openQuickNote"
+      >
+        <Plus :size="22" />{{ t('nav.quickNote') }}
+      </button>
+    </div>
   </nav>
   <QuickNoteSheet v-if="quickNote" :at="quickNoteAt" @close="quickNote = false" />
 </template>
