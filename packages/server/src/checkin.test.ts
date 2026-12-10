@@ -537,3 +537,23 @@ describe('strip style', () => {
     expect(store.read().strip).toEqual(saved)
   })
 })
+
+describe('appearance', () => {
+  it('starts indigo with a colour-only tab and keeps the palette and tab style it is given', async () => {
+    const { store, send } = setup()
+    expect(store.read().appearance).toEqual({ palette: 'indigo', indicator: 'color' })
+    const appearance = { palette: 'sky', indicator: 'pill' }
+    expect((await send('PUT', '/api/appearance', appearance)).status).toBe(204)
+    expect(store.read().appearance).toEqual(appearance)
+  })
+
+  it('refuses an unknown palette or tab style, and leaves the saved appearance alone', async () => {
+    const { store, send } = setup()
+    const saved = { palette: 'green', indicator: 'pill' }
+    await send('PUT', '/api/appearance', saved)
+    for (const bad of [{ palette: 'purple' }, { indicator: 'underline' }]) {
+      expect((await send('PUT', '/api/appearance', { ...saved, ...bad })).status).toBe(400)
+    }
+    expect(store.read().appearance).toEqual(saved)
+  })
+})

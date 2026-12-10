@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted } from 'vue'
 import { t } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
+import AppearanceOptions from './AppearanceOptions.vue'
 import StripOptions from './StripOptions.vue'
 
 const emit = defineEmits<{ close: []; height: [px: number] }>()
@@ -41,6 +42,7 @@ onUnmounted(() => {
     @touchcancel="onTouchEnd"
   >
     <div class="mx-auto mb-1 h-1.5 w-10 rounded-full bg-zinc-300" />
+    <AppearanceOptions :parts="['background']" class="mt-2 mb-4" />
     <h2 class="mb-2 flex h-11 items-center font-semibold">{{ t('strip.title') }}</h2>
     <StripOptions />
   </div>

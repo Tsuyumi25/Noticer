@@ -1,0 +1,347 @@
+/* Each palette remaps Tailwind's theme variables; indigo is the default theme and needs no block. */
+
+html[data-palette='sky'] {
+  --color-zinc-50: #fafafa;
+  --color-zinc-100: #f4f4f5;
+  --color-zinc-200: #e4e4e5;
+  --color-zinc-300: #dadce0;
+  --color-zinc-400: #a2acb4;
+  --color-zinc-500: #707579;
+  --color-zinc-600: #4e5357;
+  --color-zinc-700: #2e3939;
+  --color-zinc-800: #1a1f1f;
+  --color-zinc-900: #000000;
+  --color-zinc-950: #000000;
+  --color-gray-50: var(--color-zinc-50);
+  --color-gray-100: var(--color-zinc-100);
+  --color-gray-200: var(--color-zinc-200);
+  --color-gray-300: var(--color-zinc-300);
+  --color-gray-400: var(--color-zinc-400);
+  --color-gray-500: var(--color-zinc-500);
+  --color-gray-600: var(--color-zinc-600);
+  --color-gray-700: var(--color-zinc-700);
+  --color-gray-800: var(--color-zinc-800);
+  --color-gray-900: var(--color-zinc-900);
+  --color-gray-950: var(--color-zinc-950);
+  --color-slate-50: var(--color-zinc-50);
+  --color-slate-100: var(--color-zinc-100);
+  --color-slate-200: var(--color-zinc-200);
+  --color-slate-300: var(--color-zinc-300);
+  --color-slate-400: var(--color-zinc-400);
+  --color-slate-500: var(--color-zinc-500);
+  --color-slate-600: var(--color-zinc-600);
+  --color-slate-700: var(--color-zinc-700);
+  --color-slate-800: var(--color-zinc-800);
+  --color-slate-900: var(--color-zinc-900);
+  --color-slate-950: var(--color-zinc-950);
+  --color-neutral-50: var(--color-zinc-50);
+  --color-neutral-100: var(--color-zinc-100);
+  --color-neutral-200: var(--color-zinc-200);
+  --color-neutral-300: var(--color-zinc-300);
+  --color-neutral-400: var(--color-zinc-400);
+  --color-neutral-500: var(--color-zinc-500);
+  --color-neutral-600: var(--color-zinc-600);
+  --color-neutral-700: var(--color-zinc-700);
+  --color-neutral-800: var(--color-zinc-800);
+  --color-neutral-900: var(--color-zinc-900);
+  --color-neutral-950: var(--color-zinc-950);
+  --color-stone-50: var(--color-zinc-50);
+  --color-stone-100: var(--color-zinc-100);
+  --color-stone-200: var(--color-zinc-200);
+  --color-stone-300: var(--color-zinc-300);
+  --color-stone-400: var(--color-zinc-400);
+  --color-stone-500: var(--color-zinc-500);
+  --color-stone-600: var(--color-zinc-600);
+  --color-stone-700: var(--color-zinc-700);
+  --color-stone-800: var(--color-zinc-800);
+  --color-stone-900: var(--color-zinc-900);
+  --color-stone-950: var(--color-zinc-950);
+  --color-indigo-50: #ebf3fd;
+  --color-indigo-100: #d8e8fb;
+  --color-indigo-200: #c5def9;
+  --color-indigo-300: #9cc6f4;
+  --color-indigo-400: #6aaaf0;
+  --color-indigo-500: #4a9cee;
+  --color-indigo-600: #3390ec;
+  --color-indigo-700: #2f84d9;
+  --color-indigo-800: #2b79c6;
+  --color-indigo-900: #1f5a94;
+  --color-indigo-950: #143c63;
+  --color-brand: #3390ec;
+  --color-brand-strong: #2f84d9;
+}
+
+html[data-palette='mist'] {
+  --color-zinc-50: #f8f9ff;
+  --color-zinc-100: #ecedf4;
+  --color-zinc-200: #e1e2e8;
+  --color-zinc-300: #d8dae0;
+  --color-zinc-400: #9c9ea4;
+  --color-zinc-500: #75777d;
+  --color-zinc-600: #5c5e64;
+  --color-zinc-700: #44474c;
+  --color-zinc-800: #2e3035;
+  --color-zinc-900: #191c20;
+  --color-zinc-950: #111418;
+  --color-gray-50: var(--color-zinc-50);
+  --color-gray-100: var(--color-zinc-100);
+  --color-gray-200: var(--color-zinc-200);
+  --color-gray-300: var(--color-zinc-300);
+  --color-gray-400: var(--color-zinc-400);
+  --color-gray-500: var(--color-zinc-500);
+  --color-gray-600: var(--color-zinc-600);
+  --color-gray-700: var(--color-zinc-700);
+  --color-gray-800: var(--color-zinc-800);
+  --color-gray-900: var(--color-zinc-900);
+  --color-gray-950: var(--color-zinc-950);
+  --color-slate-50: var(--color-zinc-50);
+  --color-slate-100: var(--color-zinc-100);
+  --color-slate-200: var(--color-zinc-200);
+  --color-slate-300: var(--color-zinc-300);
+  --color-slate-400: var(--color-zinc-400);
+  --color-slate-500: var(--color-zinc-500);
+  --color-slate-600: var(--color-zinc-600);
+  --color-slate-700: var(--color-zinc-700);
+  --color-slate-800: var(--color-zinc-800);
+  --color-slate-900: var(--color-zinc-900);
+  --color-slate-950: var(--color-zinc-950);
+  --color-neutral-50: var(--color-zinc-50);
+  --color-neutral-100: var(--color-zinc-100);
+  --color-neutral-200: var(--color-zinc-200);
+  --color-neutral-300: var(--color-zinc-300);
+  --color-neutral-400: var(--color-zinc-400);
+  --color-neutral-500: var(--color-zinc-500);
+  --color-neutral-600: var(--color-zinc-600);
+  --color-neutral-700: var(--color-zinc-700);
+  --color-neutral-800: var(--color-zinc-800);
+  --color-neutral-900: var(--color-zinc-900);
+  --color-neutral-950: var(--color-zinc-950);
+  --color-stone-50: var(--color-zinc-50);
+  --color-stone-100: var(--color-zinc-100);
+  --color-stone-200: var(--color-zinc-200);
+  --color-stone-300: var(--color-zinc-300);
+  --color-stone-400: var(--color-zinc-400);
+  --color-stone-500: var(--color-zinc-500);
+  --color-stone-600: var(--color-zinc-600);
+  --color-stone-700: var(--color-zinc-700);
+  --color-stone-800: var(--color-zinc-800);
+  --color-stone-900: var(--color-zinc-900);
+  --color-stone-950: var(--color-zinc-950);
+  --color-indigo-50: #eaf1ff;
+  --color-indigo-100: #d3e4ff;
+  --color-indigo-200: #a3c9fe;
+  --color-indigo-300: #88aee1;
+  --color-indigo-400: #6d93c5;
+  --color-indigo-500: #5379a9;
+  --color-indigo-600: #39608f;
+  --color-indigo-700: #1e4876;
+  --color-indigo-800: #00315b;
+  --color-indigo-900: #001c38;
+  --color-indigo-950: #001126;
+  --color-brand: #39608f;
+  --color-brand-strong: #1e4876;
+}
+
+html[data-palette='deep'] {
+  --color-zinc-50: #f8f9ff;
+  --color-zinc-100: #ebeef6;
+  --color-zinc-200: #e0e2ea;
+  --color-zinc-300: #d7dae2;
+  --color-zinc-400: #9b9ea5;
+  --color-zinc-500: #74777e;
+  --color-zinc-600: #5b5e65;
+  --color-zinc-700: #43474d;
+  --color-zinc-800: #2d3137;
+  --color-zinc-900: #181c21;
+  --color-zinc-950: #101419;
+  --color-gray-50: var(--color-zinc-50);
+  --color-gray-100: var(--color-zinc-100);
+  --color-gray-200: var(--color-zinc-200);
+  --color-gray-300: var(--color-zinc-300);
+  --color-gray-400: var(--color-zinc-400);
+  --color-gray-500: var(--color-zinc-500);
+  --color-gray-600: var(--color-zinc-600);
+  --color-gray-700: var(--color-zinc-700);
+  --color-gray-800: var(--color-zinc-800);
+  --color-gray-900: var(--color-zinc-900);
+  --color-gray-950: var(--color-zinc-950);
+  --color-slate-50: var(--color-zinc-50);
+  --color-slate-100: var(--color-zinc-100);
+  --color-slate-200: var(--color-zinc-200);
+  --color-slate-300: var(--color-zinc-300);
+  --color-slate-400: var(--color-zinc-400);
+  --color-slate-500: var(--color-zinc-500);
+  --color-slate-600: var(--color-zinc-600);
+  --color-slate-700: var(--color-zinc-700);
+  --color-slate-800: var(--color-zinc-800);
+  --color-slate-900: var(--color-zinc-900);
+  --color-slate-950: var(--color-zinc-950);
+  --color-neutral-50: var(--color-zinc-50);
+  --color-neutral-100: var(--color-zinc-100);
+  --color-neutral-200: var(--color-zinc-200);
+  --color-neutral-300: var(--color-zinc-300);
+  --color-neutral-400: var(--color-zinc-400);
+  --color-neutral-500: var(--color-zinc-500);
+  --color-neutral-600: var(--color-zinc-600);
+  --color-neutral-700: var(--color-zinc-700);
+  --color-neutral-800: var(--color-zinc-800);
+  --color-neutral-900: var(--color-zinc-900);
+  --color-neutral-950: var(--color-zinc-950);
+  --color-stone-50: var(--color-zinc-50);
+  --color-stone-100: var(--color-zinc-100);
+  --color-stone-200: var(--color-zinc-200);
+  --color-stone-300: var(--color-zinc-300);
+  --color-stone-400: var(--color-zinc-400);
+  --color-stone-500: var(--color-zinc-500);
+  --color-stone-600: var(--color-zinc-600);
+  --color-stone-700: var(--color-zinc-700);
+  --color-stone-800: var(--color-zinc-800);
+  --color-stone-900: var(--color-zinc-900);
+  --color-stone-950: var(--color-zinc-950);
+  --color-indigo-50: #eaf1ff;
+  --color-indigo-100: #d3e4ff;
+  --color-indigo-200: #a2c9ff;
+  --color-indigo-300: #6baeff;
+  --color-indigo-400: #3893f0;
+  --color-indigo-500: #0079d3;
+  --color-indigo-600: #0060a9;
+  --color-indigo-700: #004881;
+  --color-indigo-800: #00315b;
+  --color-indigo-900: #001c38;
+  --color-indigo-950: #001126;
+  --color-brand: #0060a9;
+  --color-brand-strong: #004881;
+}
+
+html[data-palette='green'] {
+  --color-zinc-50: #f7fbf1;
+  --color-zinc-100: #ecefe6;
+  --color-zinc-200: #e0e4db;
+  --color-zinc-300: #d8dbd2;
+  --color-zinc-400: #9b9f97;
+  --color-zinc-500: #747871;
+  --color-zinc-600: #5b6059;
+  --color-zinc-700: #444841;
+  --color-zinc-800: #2d322c;
+  --color-zinc-900: #191d17;
+  --color-zinc-950: #10140f;
+  --color-gray-50: var(--color-zinc-50);
+  --color-gray-100: var(--color-zinc-100);
+  --color-gray-200: var(--color-zinc-200);
+  --color-gray-300: var(--color-zinc-300);
+  --color-gray-400: var(--color-zinc-400);
+  --color-gray-500: var(--color-zinc-500);
+  --color-gray-600: var(--color-zinc-600);
+  --color-gray-700: var(--color-zinc-700);
+  --color-gray-800: var(--color-zinc-800);
+  --color-gray-900: var(--color-zinc-900);
+  --color-gray-950: var(--color-zinc-950);
+  --color-slate-50: var(--color-zinc-50);
+  --color-slate-100: var(--color-zinc-100);
+  --color-slate-200: var(--color-zinc-200);
+  --color-slate-300: var(--color-zinc-300);
+  --color-slate-400: var(--color-zinc-400);
+  --color-slate-500: var(--color-zinc-500);
+  --color-slate-600: var(--color-zinc-600);
+  --color-slate-700: var(--color-zinc-700);
+  --color-slate-800: var(--color-zinc-800);
+  --color-slate-900: var(--color-zinc-900);
+  --color-slate-950: var(--color-zinc-950);
+  --color-neutral-50: var(--color-zinc-50);
+  --color-neutral-100: var(--color-zinc-100);
+  --color-neutral-200: var(--color-zinc-200);
+  --color-neutral-300: var(--color-zinc-300);
+  --color-neutral-400: var(--color-zinc-400);
+  --color-neutral-500: var(--color-zinc-500);
+  --color-neutral-600: var(--color-zinc-600);
+  --color-neutral-700: var(--color-zinc-700);
+  --color-neutral-800: var(--color-zinc-800);
+  --color-neutral-900: var(--color-zinc-900);
+  --color-neutral-950: var(--color-zinc-950);
+  --color-stone-50: var(--color-zinc-50);
+  --color-stone-100: var(--color-zinc-100);
+  --color-stone-200: var(--color-zinc-200);
+  --color-stone-300: var(--color-zinc-300);
+  --color-stone-400: var(--color-zinc-400);
+  --color-stone-500: var(--color-zinc-500);
+  --color-stone-600: var(--color-zinc-600);
+  --color-stone-700: var(--color-zinc-700);
+  --color-stone-800: var(--color-zinc-800);
+  --color-stone-900: var(--color-zinc-900);
+  --color-stone-950: var(--color-zinc-950);
+  --color-indigo-50: #cafec1;
+  --color-indigo-100: #bdf0b4;
+  --color-indigo-200: #a1d399;
+  --color-indigo-300: #87b780;
+  --color-indigo-400: #6d9c67;
+  --color-indigo-500: #548250;
+  --color-indigo-600: #3c6939;
+  --color-indigo-700: #245023;
+  --color-indigo-800: #0b390f;
+  --color-indigo-900: #002203;
+  --color-indigo-950: #001502;
+  --color-brand: #3c6939;
+  --color-brand-strong: #245023;
+}
+
+/* Home gradient follows the palette: brand into the deep end of the same accent family. */
+html[data-palette] {
+  --home-background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-indigo-800) 100%);
+}
+
+/* A custom home image stays put behind the cards: a real layer inside the dashboard's own stacking context,
+   with its own compositing layer, since phone browsers scroll fixed pseudo-elements that sit below the root. */
+.home-image {
+  display: none;
+}
+html[data-bg='image'] {
+  --home-background: transparent;
+}
+html[data-bg='image'] .dashboard {
+  isolation: isolate;
+}
+html[data-bg='image'] .home-image {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: -1;
+  display: block;
+  height: 100lvh;
+  background: var(--home-image) center / cover no-repeat;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* M3 navigation bar active indicator: every tab keeps the same icon box so labels stay put; the pill grows from the center. */
+html[data-indicator='pill'] nav a > span:first-child {
+  display: flex;
+  width: 56px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+}
+html[data-indicator='pill'] nav a > span:first-child::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: var(--color-indigo-100);
+  content: '';
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    transform 250ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 150ms linear;
+}
+html[data-indicator='pill'] nav a[aria-current='page'] > span:first-child::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+html[data-indicator='pill'] nav a > span:first-child > span {
+  left: 32px;
+}
+html[data-indicator='pill'] nav a {
+  transition: color 150ms linear;
+}

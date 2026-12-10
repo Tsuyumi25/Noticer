@@ -26,8 +26,9 @@ interface Thumb {
   height: number
 }
 
-function drawThumb(source: CanvasImageSource, width: number, height: number): Promise<Blob | null> {
-  const scale = Math.min(1, THUMB_EDGE / Math.max(width, height))
+/** The source as a JPEG no longer than `edge` on its long side. */
+export function drawJpeg(source: CanvasImageSource, width: number, height: number, edge = THUMB_EDGE): Promise<Blob | null> {
+  const scale = Math.min(1, edge / Math.max(width, height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(width * scale))
   canvas.height = Math.max(1, Math.round(height * scale))
@@ -53,7 +54,7 @@ function videoFrame(file: File): Promise<Thumb | null> {
     })
     video.addEventListener('seeked', () => {
       const { videoWidth: width, videoHeight: height } = video
-      void drawThumb(video, width, height).then((blob) => done({ blob, width, height }))
+      void drawJpeg(video, width, height).then((blob) => done({ blob, width, height }))
     })
     video.addEventListener('error', () => done(null))
     video.src = url
@@ -66,7 +67,7 @@ export async function thumbnailOf(file: File): Promise<Thumb | null> {
     if (file.type.startsWith('video/')) return await videoFrame(file)
     if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') return null
     const bitmap = await createImageBitmap(file)
-    const thumb = { blob: await drawThumb(bitmap, bitmap.width, bitmap.height), width: bitmap.width, height: bitmap.height }
+    const thumb = { blob: await drawJpeg(bitmap, bitmap.width, bitmap.height), width: bitmap.width, height: bitmap.height }
     bitmap.close()
     return thumb
   } catch {

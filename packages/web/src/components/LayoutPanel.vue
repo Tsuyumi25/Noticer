@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { arranging, pinsDropped } from '../arranging.ts'
 import { t, type MessageKey } from '../i18n/index.ts'
 import { useLayoutSave } from '../layoutSave.ts'
+import AppearanceOptions from './AppearanceOptions.vue'
 import StripOptions from './StripOptions.vue'
 
 const props = defineProps<{ layout: Layout }>()
@@ -54,6 +55,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   <aside :aria-label="t('layout.title')" class="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-lg">
     <h2 class="shrink-0 px-4 pt-4 pb-3 text-[15px] font-bold">{{ t('layout.title') }}</h2>
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+      <AppearanceOptions :parts="['background']" />
+      <p class="mt-5 mb-1 border-t border-zinc-100" />
       <template v-if="stacked">
         <p class="text-sm text-zinc-500">{{ t('layout.editHint') }}</p>
         <p v-if="pinsDropped" class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ t('layout.pinsDropped') }}</p>

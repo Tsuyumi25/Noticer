@@ -140,6 +140,13 @@ export const mcpSchema = z.object({ sql: z.boolean() })
 
 const defaultMcp: z.infer<typeof mcpSchema> = { sql: false }
 
+export const appearanceSchema = z.object({
+  palette: z.enum(['indigo', 'sky', 'mist', 'deep', 'green']),
+  indicator: z.enum(['color', 'pill']),
+})
+
+const defaultAppearance: z.infer<typeof appearanceSchema> = { palette: 'indigo', indicator: 'color' }
+
 export const configSchema = z
   .object({
     cards: z.array(cardSchema),
@@ -150,6 +157,7 @@ export const configSchema = z
     layout: layoutSchema.default(defaultLayout),
     strip: stripSchema.default(defaultStrip),
     mcp: mcpSchema.default(defaultMcp),
+    appearance: appearanceSchema.default(defaultAppearance),
   })
   .superRefine((config, ctx) => {
     for (const card of config.cards) {
@@ -187,8 +195,18 @@ export type RuleStatus = z.infer<typeof statusSchema>
 export type Layout = z.infer<typeof layoutSchema>
 export type StripStyle = z.infer<typeof stripSchema>
 export type McpSettings = z.infer<typeof mcpSchema>
+export type Appearance = z.infer<typeof appearanceSchema>
 
-export const emptyConfig: Config = { cards: [], tagGroups: {}, factInputs: {}, tagNotes: {}, layout: defaultLayout, strip: defaultStrip, mcp: defaultMcp }
+export const emptyConfig: Config = {
+  cards: [],
+  tagGroups: {},
+  factInputs: {},
+  tagNotes: {},
+  layout: defaultLayout,
+  strip: defaultStrip,
+  mcp: defaultMcp,
+  appearance: defaultAppearance,
+}
 
 /** The definitions as edited: card entries keep fields this app does not model yet (memo…). */
 export type RawConfig = {

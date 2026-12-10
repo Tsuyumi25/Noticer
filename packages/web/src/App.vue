@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/vue-query'
 import { BookOpen, House, Plus, Settings, Settings2 } from 'lucide-vue-next'
 import { ref, type Component } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAppearance } from './appearance.ts'
 import { arranging } from './arranging.ts'
 import QuickNoteSheet from './components/QuickNoteSheet.vue'
 import { t, type MessageKey } from './i18n/index.ts'
@@ -11,6 +12,7 @@ import { dayKey, parseDayKey, sameTimeOn } from './time.ts'
 import { isDesktop } from './viewport.ts'
 
 const { data: conflicts } = useQuery(conflictsQuery)
+useAppearance()
 
 type Tab = { to: string; icon: Component; label: MessageKey }
 const tabs: Tab[] = [

@@ -61,6 +61,7 @@ function closeStyle() {
 
 <template>
   <div v-if="isDesktop" class="dashboard flex h-full gap-3.5 p-3.5">
+    <div class="home-image" aria-hidden="true" />
     <main class="relative min-w-0 flex-[7] overflow-hidden">
       <p v-if="isPending" class="p-6 text-center text-white/80">{{ t('common.loading') }}</p>
       <p v-else-if="isError" class="p-6 text-center text-white">{{ t('common.loadFailed') }}</p>
@@ -73,6 +74,7 @@ function closeStyle() {
     </aside>
   </div>
   <div v-else class="dashboard min-h-dvh">
+  <div class="home-image" aria-hidden="true" />
   <main
     ref="home"
     class="mx-auto flex max-w-2xl flex-col gap-3 p-3"
@@ -139,6 +141,6 @@ function closeStyle() {
   padding: 0 0.25rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 0.85);
+  color: var(--home-ink);
 }
 </style>

@@ -5,6 +5,7 @@ import { Check, ChevronRight, Plus } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api.ts'
+import AppearanceOptions from '../components/AppearanceOptions.vue'
 import CardBuilderSheet from '../components/CardBuilderSheet.vue'
 import RulesSheet from '../components/RulesSheet.vue'
 import SwitchRow from '../components/rules/SwitchRow.vue'
@@ -76,6 +77,13 @@ function toggleSql() {
           </button>
         </li>
       </ul>
+    </section>
+
+    <section class="mt-6">
+      <h2 class="px-4 pb-1 text-sm text-zinc-500">{{ t('appearance.title') }}</h2>
+      <div class="border-y border-zinc-200 bg-white px-4 py-3">
+        <AppearanceOptions :parts="['palette', 'indicator']" />
+      </div>
     </section>
 
     <section class="mt-6">
