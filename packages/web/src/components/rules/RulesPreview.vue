@@ -102,14 +102,14 @@ const TABS: { key: Tab; icon: Component; label: MessageKey; hint: MessageKey }[]
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 12px;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 .choice.on {
-  border-color: #818cf8;
-  background: #eef2ff;
-  color: #3730a3;
+  border-color: var(--color-indigo-400);
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-800);
   font-weight: 600;
 }
 .cell {
@@ -119,7 +119,7 @@ const TABS: { key: Tab; icon: Component; label: MessageKey; hint: MessageKey }[]
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  color: #3f3f46;
+  color: var(--color-zinc-700);
 }
 .value {
   min-height: 12px;
@@ -134,31 +134,31 @@ const TABS: { key: Tab; icon: Component; label: MessageKey; hint: MessageKey }[]
   border-radius: 4px;
 }
 .s-none {
-  border: 1.5px dashed #e5e7eb;
+  border: 1.5px dashed var(--color-gray-200);
 }
 .s-good,
 .s-good-carry {
-  background: #d1fae5;
-  color: #065f46;
+  background: var(--color-emerald-100);
+  color: var(--color-emerald-800);
 }
 .s-good-carry {
   background: none;
-  border: 1.5px dashed #6ee7b7;
+  border: 1.5px dashed var(--color-emerald-300);
 }
 .s-logged {
-  background: #e0e7ff;
-  color: #3730a3;
+  background: var(--color-indigo-100);
+  color: var(--color-indigo-800);
 }
 .s-warning,
 .s-pending {
-  background: #fde68a;
-  color: #92400e;
+  background: var(--color-amber-200);
+  color: var(--color-amber-800);
 }
 .s-danger {
-  background: #fecaca;
-  color: #991b1b;
+  background: var(--color-red-200);
+  color: var(--color-red-800);
 }
 .today {
-  box-shadow: inset 0 0 0 2px #4f46e5;
+  box-shadow: inset 0 0 0 2px var(--color-indigo-600);
 }
 </style>

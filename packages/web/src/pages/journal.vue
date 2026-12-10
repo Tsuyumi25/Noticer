@@ -180,7 +180,7 @@ watch([flash, rows], async ([id]) => {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  color: #71717a;
+  color: var(--color-zinc-500);
 }
 .nav:disabled {
   opacity: 0.25;
@@ -198,7 +198,7 @@ watch([flash, rows], async ([id]) => {
   align-items: center;
   gap: 6px;
   padding: 2px 4px;
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
   font-size: 11px;
 }
 .gap::before,
@@ -220,8 +220,8 @@ watch([flash, rows], async ([id]) => {
   align-items: center;
   justify-content: center;
   border-radius: 16px;
-  background: #4f46e5;
-  color: white;
-  box-shadow: 0 4px 14px rgb(79 70 229 / 0.35);
+  background: var(--color-indigo-600);
+  color: var(--color-white);
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--color-indigo-600) 35%, transparent);
 }
 </style>

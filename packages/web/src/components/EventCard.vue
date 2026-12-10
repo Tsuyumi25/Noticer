@@ -113,7 +113,7 @@ function menuFromHold() {
   margin: 6px 0;
   padding: 9px 12px;
   border-radius: 10px;
-  background: white;
+  background: var(--color-white);
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 0.06),
     0 1px 2px rgb(0 0 0 / 0.05);
@@ -123,13 +123,13 @@ function menuFromHold() {
 @media (hover: hover) {
   .card:hover {
     box-shadow:
-      0 0 0 1px rgb(99 102 241 / 0.35),
+      0 0 0 1px color-mix(in oklab, var(--color-indigo-500) 35%, transparent),
       0 2px 6px rgb(0 0 0 / 0.08);
   }
 }
 .card.selected {
-  background: #eef2ff;
-  box-shadow: 0 0 0 2px #818cf8;
+  background: var(--color-indigo-50);
+  box-shadow: 0 0 0 2px var(--color-indigo-400);
 }
 .card.flash {
   animation: flash 1.6s ease-out;
@@ -137,7 +137,7 @@ function menuFromHold() {
 @keyframes flash {
   0%,
   40% {
-    background: #fef08a;
+    background: var(--color-yellow-200);
   }
 }
 .emo {
@@ -149,7 +149,7 @@ function menuFromHold() {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--c) 16%, white);
+  background: color-mix(in srgb, var(--c) 16%, var(--color-white));
   font-size: 18px;
 }
 .versions {
@@ -157,8 +157,8 @@ function menuFromHold() {
   top: -5px;
   right: -5px;
   border-radius: 50%;
-  background: white;
-  color: #f97316;
+  background: var(--color-white);
+  color: var(--color-orange-500);
 }
 .main {
   min-width: 0;
@@ -171,13 +171,13 @@ function menuFromHold() {
   gap: 8px;
 }
 .name {
-  color: #27272a;
+  color: var(--color-zinc-800);
   font-size: 14px;
   font-weight: 600;
 }
 .time {
   margin-left: auto;
-  color: #71717a;
+  color: var(--color-zinc-500);
   font: 500 12px ui-monospace, 'SF Mono', Menlo, monospace;
   white-space: nowrap;
 }
@@ -185,8 +185,8 @@ function menuFromHold() {
   margin-left: 4px;
   padding: 0 4px;
   border-radius: 4px;
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-amber-100);
+  color: var(--color-amber-800);
   font: 700 10px system-ui, sans-serif;
   vertical-align: 1px;
 }
@@ -206,8 +206,8 @@ function menuFromHold() {
   align-items: center;
   padding: 1px 8px;
   border-radius: 999px;
-  background: #f4f4f5;
-  color: #3f3f46;
+  background: var(--color-zinc-100);
+  color: var(--color-zinc-700);
   font-size: 12.5px;
 }
 .vchip {
@@ -215,17 +215,17 @@ function menuFromHold() {
   flex: none;
   overflow: hidden;
   border-radius: 8px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
   font-size: 12px;
 }
 .vn {
   padding: 1px 6px;
-  color: #52525b;
+  color: var(--color-zinc-600);
 }
 .va {
   padding: 1px 6px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-800);
   font: 700 12px ui-monospace, 'SF Mono', Menlo, monospace;
 }
 .va small {
@@ -234,7 +234,7 @@ function menuFromHold() {
 }
 .note {
   margin-top: 4px;
-  color: #3f3f46;
+  color: var(--color-zinc-700);
   font-size: 13.5px;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -242,7 +242,7 @@ function menuFromHold() {
 }
 .compact .note {
   overflow: hidden;
-  color: #71717a;
+  color: var(--color-zinc-500);
   font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -267,8 +267,8 @@ function menuFromHold() {
   height: 44px;
   padding: 0 10px;
   border-radius: 10px;
-  background: #f4f4f5;
-  color: #52525b;
+  background: var(--color-zinc-100);
+  color: var(--color-zinc-600);
   font-size: 13px;
 }
 .attachment .play {
@@ -277,7 +277,7 @@ function menuFromHold() {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--color-white);
   text-shadow: 0 0 6px rgb(0 0 0 / 0.6);
 }
 </style>

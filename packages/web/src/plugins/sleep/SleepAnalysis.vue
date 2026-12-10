@@ -293,9 +293,9 @@ const nightLabel = computed(() => {
               </linearGradient>
             </defs>
             <rect v-for="([from, to], i) in nightBands" :key="`n${i}`" x="0" :y="y(from)" :width="width" :height="y(to) - y(from)" fill="#dcfce7" />
-            <line v-for="h in HOUR_LINES" :key="`h${h}`" x1="0" :x2="width" :y1="y(h)" :y2="y(h)" stroke="#e4e4e7" />
+            <line v-for="h in HOUR_LINES" :key="`h${h}`" x1="0" :x2="width" :y1="y(h)" :y2="y(h)" class="stroke-zinc-200" />
             <rect v-for="(b, i) in bars" :key="i" :x="b.x" :y="b.y" :width="b.w" :height="b.h" :fill="b.fill" rx="1" />
-            <text v-for="l in dateLabels" :key="l.x" :x="l.x" :y="PLOT_HEIGHT + 12" font-size="9.5" fill="#a1a1aa" text-anchor="middle">{{ l.text }}</text>
+            <text v-for="l in dateLabels" :key="l.x" :x="l.x" :y="PLOT_HEIGHT + 12" font-size="9.5" class="fill-zinc-400" text-anchor="middle">{{ l.text }}</text>
           </svg>
         </div>
         <div class="axis" :style="{ width: `${AXIS_WIDTH}px`, height: `${PLOT_HEIGHT}px` }">
@@ -378,25 +378,25 @@ const nightLabel = computed(() => {
   flex-direction: column;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid #e4e4e7;
+  border: 1px solid var(--color-zinc-200);
   border-radius: 12px;
-  background: white;
+  background: var(--color-white);
 }
 .stat.wide {
   grid-column: span 2;
 }
 .label {
   font-size: 12px;
-  color: #71717a;
+  color: var(--color-zinc-500);
 }
 .stat b {
   font: 700 18px ui-monospace, 'SF Mono', Menlo, monospace;
-  color: #18181b;
+  color: var(--color-zinc-900);
 }
 .stat small {
   margin-left: 4px;
   font: 500 12px system-ui, sans-serif;
-  color: #71717a;
+  color: var(--color-zinc-500);
 }
 .tabs {
   display: grid;
@@ -405,18 +405,18 @@ const nightLabel = computed(() => {
   gap: 4px;
   padding: 3px;
   border-radius: 12px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
 }
 .tabs button {
   min-height: 40px;
   border-radius: 9px;
-  color: #52525b;
+  color: var(--color-zinc-600);
   font-size: 14px;
   font-weight: 500;
 }
 .tabs button.on {
-  background: white;
-  color: #18181b;
+  background: var(--color-white);
+  color: var(--color-zinc-900);
   font-weight: 600;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
 }
@@ -438,7 +438,7 @@ const nightLabel = computed(() => {
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  color: #71717a;
+  color: var(--color-zinc-500);
 }
 .month-nav:disabled {
   opacity: 0.25;
@@ -448,15 +448,15 @@ const nightLabel = computed(() => {
   height: 36px;
   align-items: center;
   justify-content: center;
-  color: #3f3f46;
+  color: var(--color-zinc-700);
   font: 500 13px ui-monospace, 'SF Mono', Menlo, monospace;
 }
 .night-cell.past {
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
 }
 .night-cell.night {
-  background: #bbf7d0;
-  color: #065f46;
+  background: var(--color-green-200);
+  color: var(--color-emerald-800);
 }
 .night-cell.round-start {
   border-top-left-radius: 10px;
@@ -467,7 +467,7 @@ const nightLabel = computed(() => {
   border-bottom-right-radius: 10px;
 }
 .night-cell.today {
-  box-shadow: inset 0 0 0 2px #4f46e5;
+  box-shadow: inset 0 0 0 2px var(--color-indigo-600);
   border-radius: 10px;
 }
 .swatch {
@@ -506,6 +506,6 @@ const nightLabel = computed(() => {
   right: 0;
   transform: translateY(-50%);
   font: 10px ui-monospace, 'SF Mono', Menlo, monospace;
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
 }
 </style>

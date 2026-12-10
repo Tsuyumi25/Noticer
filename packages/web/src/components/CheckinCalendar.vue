@@ -132,27 +132,27 @@ const dayEvents = computed(() =>
   align-items: center;
   justify-content: center;
   height: 44px;
-  border: 1.5px solid #e4e4e7;
+  border: 1.5px solid var(--color-zinc-200);
   border-radius: 9px;
-  background: white;
+  background: var(--color-white);
   font-size: 12.5px;
   line-height: 1.15;
-  color: #3f3f46;
+  color: var(--color-zinc-700);
 }
 .day b {
   font: 700 11.5px ui-monospace, monospace;
-  color: #4338ca;
+  color: var(--color-indigo-700);
 }
 .day.has {
-  border-color: #c7d2fe;
-  background: #eef2ff;
+  border-color: var(--color-indigo-200);
+  background: var(--color-indigo-50);
 }
 .day.today {
-  box-shadow: inset 0 0 0 1.5px #6366f1;
+  box-shadow: inset 0 0 0 1.5px var(--color-indigo-500);
 }
 .day.sel {
-  border-color: #b45309;
-  background: #fffbeb;
+  border-color: var(--color-amber-700);
+  background: var(--color-amber-50);
 }
 .day:disabled {
   opacity: 0.35;

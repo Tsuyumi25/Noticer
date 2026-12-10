@@ -96,16 +96,16 @@ function setBase(v: number) {
 .row :deep(.fine) {
   flex: 1;
   height: 44px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--color-slate-50);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 .row :deep(.fine.on) {
-  border-color: #a5b4fc;
-  background: #eef2ff;
-  color: #3730a3;
+  border-color: var(--color-indigo-300);
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-800);
   font-weight: 600;
 }
 .keys {
@@ -116,15 +116,15 @@ function setBase(v: number) {
 }
 .keys button {
   border-radius: 12px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
   font-size: 22px;
 }
 .keys .op {
-  background: #e0e7ff;
-  color: #3730a3;
+  background: var(--color-indigo-100);
+  color: var(--color-indigo-800);
   font-size: 17px;
 }
 .keys .op.text-red-600 {
-  color: #dc2626;
+  color: var(--color-red-600);
 }
 </style>

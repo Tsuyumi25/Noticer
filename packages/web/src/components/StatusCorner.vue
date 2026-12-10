@@ -27,6 +27,6 @@ const ICONS = { good: Check, warning: TriangleAlert, danger: OctagonAlert } as c
   line-height: 15px;
   border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
   border-radius: 6px;
-  background: color-mix(in srgb, #fff 80%, transparent);
+  background: color-mix(in srgb, var(--color-white) 80%, transparent);
 }
 </style>

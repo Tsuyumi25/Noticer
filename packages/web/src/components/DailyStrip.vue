@@ -156,7 +156,7 @@ watch([() => props.strip, style], () => void fit(), { deep: true })
   height: max(100%, 44px);
 }
 .today:focus-visible {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid var(--color-indigo-600);
   outline-offset: -2px;
 }
 @media (hover: hover) {
@@ -197,9 +197,9 @@ watch([() => props.strip, style], () => void fit(), { deep: true })
 }
 .s-good,
 .s-good-carry {
-  --bg: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
-  --line: #34d399;
-  --ink: #065f46;
+  --bg: linear-gradient(135deg, var(--color-emerald-100) 0%, var(--color-emerald-200) 100%);
+  --line: var(--color-emerald-400);
+  --ink: var(--color-emerald-800);
 }
 .s-good-carry {
   opacity: 0.5;
@@ -209,24 +209,24 @@ watch([() => props.strip, style], () => void fit(), { deep: true })
   opacity: 1;
 }
 .s-logged {
-  --bg: #e0e7ff;
-  --line: #a5b4fc;
-  --ink: #3730a3;
+  --bg: var(--color-indigo-100);
+  --line: var(--color-indigo-300);
+  --ink: var(--color-indigo-800);
 }
 .s-warning,
 .s-pending {
-  --bg: #fde68a;
-  --line: #fbbf24;
-  --ink: #92400e;
+  --bg: var(--color-amber-200);
+  --line: var(--color-amber-400);
+  --ink: var(--color-amber-800);
 }
 .s-danger {
-  --bg: #fecaca;
-  --line: #f87171;
-  --ink: #991b1b;
+  --bg: var(--color-red-200);
+  --line: var(--color-red-400);
+  --ink: var(--color-red-800);
 }
 .s-none {
-  --bg: #f3f4f6;
-  --line: #d1d5db;
-  --ink: #6b7280;
+  --bg: var(--color-gray-100);
+  --line: var(--color-gray-300);
+  --ink: var(--color-gray-500);
 }
 </style>

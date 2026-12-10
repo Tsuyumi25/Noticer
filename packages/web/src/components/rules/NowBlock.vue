@@ -110,30 +110,30 @@ function addLate() {
   vertical-align: middle;
 }
 .state.pending {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--color-blue-100);
+  color: var(--color-blue-700);
 }
 .state.good {
-  background: #dcfce7;
-  color: #15803d;
+  background: var(--color-green-100);
+  color: var(--color-green-700);
 }
 .state.warning {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--color-amber-100);
+  color: var(--color-amber-700);
 }
 .state.danger {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--color-red-100);
+  color: var(--color-red-700);
 }
 .state.add {
   border: 1.5px dashed;
-  background: #fff;
+  background: var(--color-white);
 }
 .state.add.pending {
-  border-color: #93c5fd;
+  border-color: var(--color-blue-300);
 }
 .state.add.warning {
-  border-color: #fcd34d;
+  border-color: var(--color-amber-300);
 }
 /* Stretch the touch target to 44px without changing the look. */
 .state.add::after {

@@ -132,7 +132,7 @@ function closeStyle() {
 
 <style scoped>
 .dashboard {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--home-background);
 }
 .section {
   margin-bottom: -4px;

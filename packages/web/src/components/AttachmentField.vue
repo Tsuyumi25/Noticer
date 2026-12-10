@@ -81,8 +81,8 @@ function remove(id: string) {
   width: 24px;
   height: 24px;
   border-radius: 9999px;
-  background: rgb(24 24 27 / 0.75);
-  color: white;
+  background: color-mix(in oklab, var(--color-zinc-900) 75%, transparent);
+  color: var(--color-white);
 }
 .remove::after {
   content: '';

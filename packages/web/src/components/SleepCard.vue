@@ -87,8 +87,8 @@ const corner = computed(() => {
   overflow: hidden;
   border-radius: 12px;
   border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, #fff);
-  box-shadow: rgba(15, 23, 42, 0.18) 0 4px 12px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--color-white));
+  box-shadow: color-mix(in oklab, var(--color-slate-900) 18%, transparent) 0 4px 12px;
 }
 .row {
   height: 100%;
@@ -147,7 +147,7 @@ const corner = computed(() => {
 }
 .label {
   font-size: 11px;
-  color: #64748b;
+  color: var(--color-slate-500);
 }
 .now {
   color: var(--accent);
@@ -155,7 +155,7 @@ const corner = computed(() => {
   white-space: nowrap;
 }
 .max {
-  color: #374151;
+  color: var(--color-gray-700);
   font: 12px ui-monospace, 'SF Mono', Menlo, monospace;
 }
 small {
@@ -165,23 +165,23 @@ small {
 .rule {
   width: 48px;
   height: 1px;
-  background: #374151;
+  background: var(--color-gray-700);
   opacity: 0.2;
 }
 .hint {
   font-size: 11.5px;
   line-height: 1.35;
-  color: #475569;
+  color: var(--color-slate-600);
   text-align: center;
 }
 .other .hint {
-  color: #64748b;
+  color: var(--color-slate-500);
 }
 .sub {
   margin-top: 2px;
   font-size: 10.5px;
   line-height: 1.3;
-  color: #475569;
+  color: var(--color-slate-600);
   text-align: center;
 }
 </style>

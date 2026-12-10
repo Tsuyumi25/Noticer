@@ -23,7 +23,7 @@ const emit = defineEmits<{ pick: [index: number] }>()
   margin: 0 16px 8px;
   padding: 4px;
   border-radius: 12px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
 }
 button {
   flex: 1;
@@ -31,13 +31,13 @@ button {
   min-height: 44px;
   padding: 0 6px;
   border-radius: 9px;
-  color: #52525b;
+  color: var(--color-zinc-600);
   font-size: 13.5px;
   font-weight: 600;
 }
 .on {
-  background: white;
-  color: #18181b;
+  background: var(--color-white);
+  color: var(--color-zinc-900);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
 </style>

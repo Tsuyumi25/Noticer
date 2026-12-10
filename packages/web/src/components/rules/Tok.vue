@@ -17,8 +17,8 @@ defineProps<{ tone?: 'warning' | 'danger' | 'pending' | 'muted' | 'level0' | 'le
   margin: 2px 0;
   padding: 0 8px;
   border-radius: 8px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-700);
   font-weight: 600;
   vertical-align: middle;
 }
@@ -29,20 +29,20 @@ defineProps<{ tone?: 'warning' | 'danger' | 'pending' | 'muted' | 'level0' | 'le
   inset: -5px -2px;
 }
 .tone-warning {
-  background: #fff7ed;
-  color: #c2410c;
+  background: var(--color-orange-50);
+  color: var(--color-orange-700);
 }
 .tone-danger {
-  background: #fef2f2;
-  color: #dc2626;
+  background: var(--color-red-50);
+  color: var(--color-red-600);
 }
 .tone-pending {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--color-blue-50);
+  color: var(--color-blue-600);
 }
 .tone-muted {
-  background: #f4f4f5;
-  color: #52525b;
+  background: var(--color-zinc-100);
+  color: var(--color-zinc-600);
 }
 .tone-level0 {
   background: #e3ebf5;

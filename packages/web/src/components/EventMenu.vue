@@ -131,13 +131,13 @@ onUnmounted(() => {
   gap: 10px;
   padding: 0 12px;
   border-radius: 8px;
-  color: #27272a;
+  color: var(--color-zinc-800);
   font-size: 14px;
   text-align: left;
 }
 .item:hover,
 .item:focus-visible {
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
   outline: none;
 }
 .item.big {
@@ -147,10 +147,10 @@ onUnmounted(() => {
   font-size: 16px;
 }
 .item :deep(svg) {
-  color: #52525b;
+  color: var(--color-zinc-600);
 }
 .item.danger,
 .item.danger :deep(svg) {
-  color: #dc2626;
+  color: var(--color-red-600);
 }
 </style>

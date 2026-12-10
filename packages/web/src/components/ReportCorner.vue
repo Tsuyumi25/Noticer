@@ -26,10 +26,10 @@ const weight = computed(() => config.value?.strip.weight ?? 'thick')
   height: 33px;
   align-items: center;
   justify-content: center;
-  border: 0 solid #d1d5db;
+  border: 0 solid var(--color-gray-300);
   border-top-width: var(--bw);
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--color-gray-100);
+  color: var(--color-gray-500);
   opacity: 0.8;
 }
 .report::after {
@@ -57,7 +57,7 @@ const weight = computed(() => config.value?.strip.weight ?? 'thick')
   border-top-right-radius: 9px;
 }
 .report:focus-visible {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid var(--color-indigo-600);
   outline-offset: -2px;
 }
 @media (hover: hover) {
@@ -65,9 +65,9 @@ const weight = computed(() => config.value?.strip.weight ?? 'thick')
     transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
   }
   .report:hover {
-    border-color: #a5b4fc;
-    background: #eef2ff;
-    color: #4338ca;
+    border-color: var(--color-indigo-300);
+    background: var(--color-indigo-50);
+    color: var(--color-indigo-700);
     opacity: 1;
   }
 }

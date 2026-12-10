@@ -242,7 +242,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   display: flex;
   padding: 3px;
   border-radius: 12px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
 }
 .seg button {
   display: flex;
@@ -254,7 +254,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   padding: 0 6px;
   white-space: nowrap;
   border-radius: 9px;
-  color: #52525b;
+  color: var(--color-zinc-600);
   font-size: 14px;
 }
 .seg.stacked button {
@@ -265,8 +265,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   font-size: 12px;
 }
 .seg button.on {
-  background: white;
-  color: #18181b;
+  background: var(--color-white);
+  color: var(--color-zinc-900);
   font-weight: 600;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }
@@ -276,7 +276,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   grid-template-columns: 30px 1fr;
   gap: 8px;
   padding: 10px 12px;
-  border-bottom: 1px solid #f4f4f5;
+  border-bottom: 1px solid var(--color-zinc-100);
   text-align: left;
 }
 .node {
@@ -285,28 +285,28 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   height: 30px;
   place-items: center;
   border-radius: 9999px;
-  background: white;
-  box-shadow: 0 0 0 1px #e4e4e7;
+  background: var(--color-white);
+  box-shadow: 0 0 0 1px var(--color-zinc-200);
   font-size: 15px;
 }
 .tag {
   padding: 1px 8px;
   border-radius: 8px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-700);
   font-size: 13px;
 }
 .note {
   display: block;
   margin-top: 3px;
-  color: #3f3f46;
+  color: var(--color-zinc-700);
   font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 mark {
   border-radius: 3px;
-  background: #fde68a;
+  background: var(--color-amber-200);
   color: inherit;
 }
 .month {
@@ -315,7 +315,7 @@ mark {
   z-index: 1;
   padding: 8px 12px 6px;
   background: rgb(255 255 255 / 0.95);
-  color: #52525b;
+  color: var(--color-zinc-600);
   font-size: 13px;
   font-weight: 600;
 }
@@ -328,7 +328,7 @@ mark {
   position: relative;
   aspect-ratio: 1;
   overflow: hidden;
-  background: #e4e4e7;
+  background: var(--color-zinc-200);
 }
 .wall img {
   display: block;
@@ -342,7 +342,7 @@ mark {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: var(--color-white);
   filter: drop-shadow(0 0 4px rgb(0 0 0 / 0.6));
 }
 </style>

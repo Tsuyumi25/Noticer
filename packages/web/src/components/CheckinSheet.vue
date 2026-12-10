@@ -400,23 +400,23 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   justify-content: center;
   gap: 4px;
   min-height: 64px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 12px;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 .choice.on {
-  border-color: #818cf8;
-  background: #eef2ff;
-  color: #3730a3;
+  border-color: var(--color-indigo-400);
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-800);
   font-weight: 600;
 }
 .vchip {
   display: inline-flex;
   align-items: stretch;
-  border: 2px solid #667eea;
+  border: 2px solid var(--color-brand);
   border-radius: 12px;
-  background: #667eea;
-  color: white;
+  background: var(--color-brand);
+  color: var(--color-white);
   font-size: 0.9rem;
   font-weight: 500;
   overflow: hidden;
@@ -431,7 +431,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   min-width: 44px;
   padding: 8px 10px;
   border-left: 1px solid rgb(255 255 255 / 0.35);
-  background: #5a67d8;
+  background: var(--color-brand-strong);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -446,7 +446,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   inset: -4px 0;
 }
 .vchip.active {
-  outline: 2px solid #312e81;
+  outline: 2px solid var(--color-indigo-900);
   outline-offset: 1px;
 }
 </style>

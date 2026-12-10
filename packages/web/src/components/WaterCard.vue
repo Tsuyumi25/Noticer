@@ -59,7 +59,7 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
   min-width: 0;
   border-radius: 12px;
   border: 2px solid var(--accent);
-  box-shadow: rgba(15, 23, 42, 0.18) 0 4px 12px;
+  box-shadow: color-mix(in oklab, var(--color-slate-900) 18%, transparent) 0 4px 12px;
 }
 .body {
   --edge-x: 6px;
@@ -101,7 +101,7 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
 }
 .label {
   font-size: 11px;
-  color: #64748b;
+  color: var(--color-slate-500);
 }
 .now {
   color: var(--accent);
@@ -109,7 +109,7 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
   white-space: nowrap;
 }
 .max {
-  color: #374151;
+  color: var(--color-gray-700);
   font: 12px ui-monospace, 'SF Mono', Menlo, monospace;
 }
 small {
@@ -119,7 +119,7 @@ small {
 .rule {
   width: 48px;
   height: 1px;
-  background: #374151;
+  background: var(--color-gray-700);
   opacity: 0.2;
 }
 </style>

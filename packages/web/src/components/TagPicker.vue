@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
   <div ref="root" class="picker" :class="{ editing }">
     <p v-if="error" class="mb-2 text-sm text-red-600">{{ error }}</p>
     <section v-if="editing && autoTags.length" class="group">
-      <div class="ghead"><h4 class="gtitle" style="border-left-color: #9ca3af">{{ t('tags.auto') }}</h4></div>
+      <div class="ghead"><h4 class="gtitle" style="border-left-color: var(--color-gray-400)">{{ t('tags.auto') }}</h4></div>
       <div class="chips">
         <button v-for="label in autoTags" :key="label" class="chip" @click="menu = { label, container: AUTO }">
           {{ label }}<span v-if="specOf.get(label)" class="text-zinc-400">{{ specOf.get(label)!.unit }}</span>
@@ -399,7 +399,7 @@ onBeforeUnmount(() => {
       </section>
     </TransitionGroup>
     <section class="group">
-      <div class="ghead"><h4 class="gtitle" style="border-left-color: #9ca3af">{{ t('tags.ungrouped') }}</h4></div>
+      <div class="ghead"><h4 class="gtitle" style="border-left-color: var(--color-gray-400)">{{ t('tags.ungrouped') }}</h4></div>
       <div class="chips" :data-container="UNGROUPED">
         <template v-for="label in ungrouped" :key="label">
           <span v-if="!editing && specOf.has(label)" class="vchip" :class="{ on: selected.has(label), active: activeValue === label }" :data-tag="label">
@@ -453,7 +453,7 @@ onBeforeUnmount(() => {
             <span class="gtitle" :style="{ borderLeftColor: g.color }">{{ g.name }}</span>
           </button>
           <button class="item" @click="moveTo(UNGROUPED)">
-            <span class="gtitle" style="border-left-color: #9ca3af">{{ t('tags.ungrouped') }}</span>
+            <span class="gtitle" style="border-left-color: var(--color-gray-400)">{{ t('tags.ungrouped') }}</span>
           </button>
           <button class="close" @click="moveTarget = null">{{ t('common.cancel') }}</button>
         </div>
@@ -488,7 +488,7 @@ onBeforeUnmount(() => {
 .group {
   position: relative;
   margin-top: 12px;
-  background: white;
+  background: var(--color-white);
 }
 .group.moving {
   z-index: 1;
@@ -519,10 +519,10 @@ onBeforeUnmount(() => {
   position: relative;
   min-width: 36px;
   height: 36px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 8px;
-  background: white;
-  color: #374151;
+  background: var(--color-white);
+  color: var(--color-gray-700);
 }
 .gbtn::after {
   content: '';
@@ -544,10 +544,10 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-gray-200);
   border-radius: 12px;
-  background: white;
-  color: #374151;
+  background: var(--color-white);
+  color: var(--color-gray-700);
   font-size: 0.9rem;
   font-weight: 500;
   user-select: none;
@@ -565,9 +565,9 @@ onBeforeUnmount(() => {
   line-height: 1;
 }
 .chip.on {
-  border-color: #667eea;
-  background: #667eea;
-  color: white;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-white);
 }
 .chip.hid {
   border-style: dashed;
@@ -575,7 +575,7 @@ onBeforeUnmount(() => {
 }
 .chip.add {
   border-style: dashed;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 .tag-ghost {
   opacity: 0.35;
@@ -597,7 +597,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
-  background: white;
+  background: var(--color-white);
 }
 .bs-title {
   margin-bottom: 8px;
@@ -608,7 +608,7 @@ onBeforeUnmount(() => {
   align-items: center;
   width: 100%;
   min-height: 48px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid var(--color-slate-100);
   font-size: 16px;
   text-align: left;
 }
@@ -617,24 +617,24 @@ onBeforeUnmount(() => {
   height: 48px;
   margin-top: 8px;
   border-radius: 12px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
   font-size: 16px;
   font-weight: 600;
 }
 .close.primary {
-  background: #4f46e5;
-  color: white;
+  background: var(--color-indigo-600);
+  color: var(--color-white);
 }
 .close.danger {
-  color: #dc2626;
+  color: var(--color-red-600);
 }
 .vchip {
   display: inline-flex;
   align-items: stretch;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-gray-200);
   border-radius: 12px;
-  background: white;
-  color: #374151;
+  background: var(--color-white);
+  color: var(--color-gray-700);
   font-size: 0.9rem;
   font-weight: 500;
   overflow: hidden;
@@ -650,9 +650,9 @@ onBeforeUnmount(() => {
   position: relative;
   min-width: 44px;
   padding: 8px 10px;
-  border-left: 1px solid #e5e7eb;
-  background: #f8fafc;
-  color: #a1a1aa;
+  border-left: 1px solid var(--color-gray-200);
+  background: var(--color-slate-50);
+  color: var(--color-zinc-400);
   font-variant-numeric: tabular-nums;
 }
 .vchip .vname::after,
@@ -662,18 +662,18 @@ onBeforeUnmount(() => {
   inset: -4px 0;
 }
 .vchip.on {
-  border-color: #667eea;
-  background: #667eea;
-  color: white;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-white);
 }
 .vchip.on .vamount {
   border-left-color: rgb(255 255 255 / 0.35);
-  background: #5a67d8;
-  color: white;
+  background: var(--color-brand-strong);
+  color: var(--color-white);
   font-weight: 700;
 }
 .vchip.active {
-  outline: 2px solid #312e81;
+  outline: 2px solid var(--color-indigo-900);
   outline-offset: 1px;
 }
 .vchip .emoji {
@@ -688,19 +688,19 @@ onBeforeUnmount(() => {
 }
 .seg button {
   height: 44px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 10px;
 }
 .seg button.on {
-  border-color: #818cf8;
-  background: #eef2ff;
-  color: #3730a3;
+  border-color: var(--color-indigo-400);
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-800);
   font-weight: 600;
 }
 .note-input {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--color-zinc-300);
   border-radius: 10px;
   font-size: 16px;
   resize: none;
@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 44px;
   padding: 0 12px;
-  border: 1px solid #d4d4d8;
+  border: 1px solid var(--color-zinc-300);
   border-radius: 10px;
   font-size: 16px;
 }

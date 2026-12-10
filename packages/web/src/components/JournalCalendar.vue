@@ -103,7 +103,7 @@ watch(
   justify-content: center;
   gap: 2px;
   border-radius: 10px;
-  color: #3f3f46;
+  color: var(--color-zinc-700);
 }
 .cell b {
   font: 500 14px ui-monospace, 'SF Mono', Menlo, monospace;
@@ -118,10 +118,10 @@ watch(
   opacity: 0.3;
 }
 .cell.today {
-  box-shadow: inset 0 0 0 1.5px #a5b4fc;
+  box-shadow: inset 0 0 0 1.5px var(--color-indigo-300);
 }
 .cell.on {
-  background: #4f46e5;
-  color: white;
+  background: var(--color-indigo-600);
+  color: var(--color-white);
 }
 </style>

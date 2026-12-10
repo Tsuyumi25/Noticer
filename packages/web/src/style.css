@@ -1,4 +1,13 @@
-@import 'tailwindcss';
+@import 'tailwindcss' theme(static);
+
+@theme {
+  --color-brand: #667eea;
+  --color-brand-strong: #5a67d8;
+}
+
+:root {
+  --home-background: linear-gradient(135deg, var(--color-brand) 0%, #764ba2 100%);
+}
 
 @layer base {
   button:not(:disabled),
@@ -24,7 +33,7 @@
   flex-direction: column;
   overflow: hidden;
   padding-top: env(safe-area-inset-top);
-  background: white;
+  background: var(--color-white);
 }
 .center-dialog {
   position: absolute;
@@ -35,7 +44,7 @@
   margin: auto;
   overflow: hidden;
   border-radius: 16px;
-  background: white;
+  background: var(--color-white);
   box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
 }
 .pswp.pswp--within {
@@ -47,7 +56,7 @@
   inset: 0;
   display: flex;
   overflow: hidden;
-  background: white;
+  background: var(--color-white);
 }
 .center-dialog.narrow {
   width: min(640px, calc(100vw - 48px));
@@ -79,14 +88,14 @@
   gap: 8px;
   height: 100%;
   padding: 0 24px;
-  color: white;
+  color: var(--color-white);
   text-align: center;
 }
 .pswp-file__name {
   overflow-wrap: anywhere;
 }
 .pswp-file__size {
-  color: #a1a1aa;
+  color: var(--color-zinc-400);
   font-size: 14px;
 }
 .pswp-file__download {
@@ -96,8 +105,8 @@
   margin-top: 8px;
   padding: 0 20px;
   border-radius: 12px;
-  background: white;
-  color: #18181b;
+  background: var(--color-white);
+  color: var(--color-zinc-900);
   font-weight: 600;
 }
 .pswp__button--download .pswp__icn path {
@@ -111,8 +120,8 @@
   width: auto !important;
   height: 48px !important;
   border-radius: 12px;
-  background: white !important;
-  color: #18181b !important;
+  background: var(--color-white) !important;
+  color: var(--color-zinc-900) !important;
   font-weight: 600;
   opacity: 1 !important;
 }

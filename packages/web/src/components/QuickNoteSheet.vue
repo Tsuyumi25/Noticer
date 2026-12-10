@@ -302,9 +302,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-gray-200);
   border-radius: 12px;
-  background: white;
+  background: var(--color-white);
   font-size: 0.95rem;
 }
 .chip::after {
@@ -317,13 +317,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   line-height: 1;
 }
 .chip.on {
-  border-color: #667eea;
-  background: #667eea;
-  color: white;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-white);
 }
 .chip.add {
   border-style: dashed;
-  color: #6b7280;
+  color: var(--color-gray-500);
 }
 .gtitle {
   margin: 0 0 8px;

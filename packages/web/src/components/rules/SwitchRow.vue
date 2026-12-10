@@ -19,7 +19,7 @@ defineProps<{ title: string; hint?: string; on: boolean }>()
   height: 26px;
   flex: none;
   border-radius: 13px;
-  background: #e4e4e7;
+  background: var(--color-zinc-200);
   transition: background 0.2s;
 }
 .switch::after {
@@ -30,12 +30,12 @@ defineProps<{ title: string; hint?: string; on: boolean }>()
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: white;
+  background: var(--color-white);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
   transition: left 0.2s;
 }
 .switch.on {
-  background: #4f46e5;
+  background: var(--color-indigo-600);
 }
 .switch.on::after {
   left: 21px;

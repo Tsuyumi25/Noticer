@@ -277,7 +277,7 @@ onMounted(() => revealSelected('center'))
   display: flex;
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
-  background: white;
+  background: var(--color-white);
 }
 .scrim {
   position: fixed;
@@ -303,14 +303,14 @@ onMounted(() => revealSelected('center'))
   grid-template-columns: 1fr 1fr;
   padding: 3px;
   border-radius: 10px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
 }
 .switch button {
   position: relative;
   min-width: 52px;
   height: 34px;
   border-radius: 8px;
-  color: #6b7280;
+  color: var(--color-gray-500);
   font-size: 14px;
 }
 .switch button::after {
@@ -319,16 +319,16 @@ onMounted(() => revealSelected('center'))
   inset: -5px 0;
 }
 .switch button.on {
-  background: white;
-  color: #111827;
+  background: var(--color-white);
+  color: var(--color-gray-900);
   font-weight: 600;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
 }
 .fine {
   height: 44px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 10px;
-  background: #f8fafc;
+  background: var(--color-slate-50);
   font-size: 15px;
 }
 .day {
@@ -336,9 +336,9 @@ onMounted(() => revealSelected('center'))
   top: 0;
   z-index: 1;
   padding: 8px 0 4px;
-  border-bottom: 1px solid #f1f5f9;
-  background: white;
-  color: #374151;
+  border-bottom: 1px solid var(--color-slate-100);
+  background: var(--color-white);
+  color: var(--color-gray-700);
   font-size: 13px;
   font-weight: 600;
 }
@@ -349,26 +349,26 @@ onMounted(() => revealSelected('center'))
   min-height: 40px;
   cursor: pointer;
   padding: 2px 4px;
-  border-bottom: 1px dashed #f1f5f9;
-  color: #9ca3af;
+  border-bottom: 1px dashed var(--color-slate-100);
+  color: var(--color-gray-400);
 }
 .slot.hour {
-  color: #374151;
+  color: var(--color-gray-700);
   font-weight: 600;
 }
 .slot.selected {
   border-radius: 8px;
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-700);
   font-weight: 700;
 }
 .event {
   min-height: 34px;
   padding: 0 10px;
-  border: 1px solid #fed7aa;
+  border: 1px solid var(--color-orange-200);
   border-radius: 999px;
-  background: #fff7ed;
-  color: #9a3412;
+  background: var(--color-orange-50);
+  color: var(--color-orange-800);
   font-size: 13px;
   font-weight: 400;
 }
@@ -377,17 +377,17 @@ onMounted(() => revealSelected('center'))
   height: 48px;
   padding: 0 3px;
   border-radius: 8px;
-  color: #111827;
+  color: var(--color-gray-900);
   font-size: 22px;
   font-weight: 700;
 }
 .segment.on {
-  background: #eef2ff;
-  color: #4338ca;
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-700);
 }
 .segment.relative {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--color-amber-100);
+  color: var(--color-amber-800);
 }
 .keys {
   display: grid;
@@ -397,17 +397,17 @@ onMounted(() => revealSelected('center'))
 }
 .keys button {
   border-radius: 12px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
   font-size: 22px;
 }
 .keys .op {
-  background: #e0e7ff;
-  color: #3730a3;
+  background: var(--color-indigo-100);
+  color: var(--color-indigo-800);
 }
 .keys .eq {
   grid-row: span 2;
-  background: #4f46e5;
-  color: white;
+  background: var(--color-indigo-600);
+  color: var(--color-white);
   font-size: 26px;
 }
 </style>

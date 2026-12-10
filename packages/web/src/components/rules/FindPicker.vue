@@ -154,30 +154,30 @@ const KINDS = ['has', 'not', 'time', 'weekday'] as const
   min-height: 52px;
   align-items: center;
   padding: 8px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 12px;
   font-weight: 600;
 }
 .opt.on {
-  border-color: #818cf8;
-  background: #eef2ff;
-  color: #3730a3;
+  border-color: var(--color-indigo-400);
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-800);
 }
 .chip {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
   padding: 0 12px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-gray-200);
   border-radius: 12px;
-  background: white;
-  color: #374151;
+  background: var(--color-white);
+  color: var(--color-gray-700);
   font-size: 0.9rem;
   font-weight: 500;
 }
 .chip.on {
-  border-color: #667eea;
-  background: #667eea;
-  color: white;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-white);
 }
 </style>

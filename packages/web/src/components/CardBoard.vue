@@ -361,13 +361,13 @@ onUnmounted(() => {
 }
 .ghost {
   position: absolute;
-  border: 2px dashed white;
+  border: 2px dashed var(--color-white);
   border-radius: 12px;
   background: rgb(255 255 255 / 0.15);
   pointer-events: none;
 }
 .ghost.bad {
-  border-color: #fca5a5;
+  border-color: var(--color-red-300);
   background: rgb(239 68 68 / 0.2);
 }
 </style>

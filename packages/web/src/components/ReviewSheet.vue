@@ -186,7 +186,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   justify-content: center;
   gap: 1px;
   border-radius: 10px;
-  color: #3f3f46;
+  color: var(--color-zinc-700);
 }
 .value {
   min-height: 14px;
@@ -199,27 +199,27 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   white-space: nowrap;
 }
 .s-good {
-  background: #d1fae5;
-  color: #065f46;
+  background: var(--color-emerald-100);
+  color: var(--color-emerald-800);
 }
 .s-logged {
-  background: #e0e7ff;
-  color: #3730a3;
+  background: var(--color-indigo-100);
+  color: var(--color-indigo-800);
 }
 .s-good-carry {
-  border: 1.5px dashed #6ee7b7;
-  color: #047857;
+  border: 1.5px dashed var(--color-emerald-300);
+  color: var(--color-emerald-700);
 }
 .s-warning,
 .s-pending {
-  background: #fde68a;
-  color: #92400e;
+  background: var(--color-amber-200);
+  color: var(--color-amber-800);
 }
 .s-danger {
-  background: #fecaca;
-  color: #991b1b;
+  background: var(--color-red-200);
+  color: var(--color-red-800);
 }
 .today {
-  box-shadow: inset 0 0 0 2px #4f46e5;
+  box-shadow: inset 0 0 0 2px var(--color-indigo-600);
 }
 </style>

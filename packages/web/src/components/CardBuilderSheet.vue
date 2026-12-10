@@ -188,7 +188,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </div>
 
           <template v-if="siblings.length">
-            <h4 class="gtitle mt-4" style="border-left-color: #9ca3af">{{ t('builder.startFrom') }}</h4>
+            <h4 class="gtitle mt-4" style="border-left-color: var(--color-gray-400)">{{ t('builder.startFrom') }}</h4>
             <div class="chips">
               <button class="chip" :class="{ on: copyOf === null }" @click="startFrom(null)">{{ t('builder.blank') }}</button>
               <button v-for="card in siblings" :key="card.id" class="chip" :class="{ on: copyOf === card.id }" @click="startFrom(card.id)">
@@ -206,7 +206,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             </div>
           </div>
           <div v-if="list?.ungrouped.length" class="mt-4">
-            <h4 class="gtitle" style="border-left-color: #9ca3af">{{ t('tags.ungrouped') }}</h4>
+            <h4 class="gtitle" style="border-left-color: var(--color-gray-400)">{{ t('tags.ungrouped') }}</h4>
             <div class="chips">
               <button v-for="tag in list.ungrouped" :key="tag" class="chip" :class="{ on: picked.has(tag) }" @click="toggle(tag)">{{ tag }}</button>
             </div>
@@ -263,9 +263,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-gray-200);
   border-radius: 12px;
-  background: white;
+  background: var(--color-white);
   font-size: 0.95rem;
 }
 .chip::after {
@@ -278,9 +278,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   line-height: 1;
 }
 .chip.on {
-  border-color: #667eea;
-  background: #667eea;
-  color: white;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-white);
 }
 .gtitle {
   margin: 0 0 8px;

@@ -349,14 +349,14 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
   display: inline-flex;
   padding: 2px;
   border-radius: 10px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
 }
 .unitseg button {
   position: relative;
   min-width: 44px;
   height: 32px;
   border-radius: 8px;
-  color: #71717a;
+  color: var(--color-zinc-500);
   font-size: 14px;
 }
 .unitseg button::after {
@@ -365,8 +365,8 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
   inset: -6px 0;
 }
 .unitseg button.on {
-  background: white;
-  color: #18181b;
+  background: var(--color-white);
+  color: var(--color-zinc-900);
   font-weight: 600;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
 }
@@ -376,19 +376,19 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-gray-200);
   border-radius: 12px;
 }
 .opt .desc {
-  color: #71717a;
+  color: var(--color-zinc-500);
 }
 .opt.on {
-  border-color: #818cf8;
-  background: #eef2ff;
-  color: #3730a3;
+  border-color: var(--color-indigo-400);
+  background: var(--color-indigo-50);
+  color: var(--color-indigo-800);
 }
 .opt.on .desc {
-  color: #6366f1;
+  color: var(--color-indigo-500);
 }
 .chip {
   position: relative;
@@ -399,18 +399,18 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
   justify-content: center;
   gap: 2px;
   padding: 6px 12px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--color-gray-200);
   border-radius: 12px;
-  background: white;
-  color: #374151;
+  background: var(--color-white);
+  color: var(--color-gray-700);
   font-size: 0.9rem;
   font-weight: 500;
   text-align: left;
 }
 .chip.on {
-  border-color: #667eea;
-  background: #667eea;
-  color: white;
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-white);
 }
 .chip:disabled {
   opacity: 0.35;
@@ -427,7 +427,7 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
   height: 8px;
   overflow: hidden;
   border-radius: 4px;
-  background: #e5e7eb;
+  background: var(--color-gray-200);
 }
 .bar b {
   height: 100%;
@@ -435,7 +435,7 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
 .tagpill {
   padding: 1px 8px;
   border-radius: 999px;
-  background: #f4f4f5;
+  background: var(--color-zinc-100);
   font-size: 0.85rem;
 }
 </style>
