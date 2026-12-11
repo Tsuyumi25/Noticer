@@ -51,7 +51,7 @@ const mark = computed(() => (face.value.used > face.value.denom ? `${(face.value
     <WaterSurface :height="card.progress" :seconds="6" :color="band.accent" />
     <div class="body">
       <div class="name">{{ card.name }}</div>
-      <div class="content">
+      <div class="content" :style="{ '--chars': String(face.percent).length, '--side': `${face.used}/${face.denom}`.length }">
         <div v-if="layout === 'row'" class="row">
           <span class="emoji">{{ card.emoji }}</span>
           <span class="now">{{ face.percent }}<small>%</small></span>
@@ -121,6 +121,7 @@ const mark = computed(() => (face.value.used > face.value.denom ? `${(face.value
   justify-content: center;
   gap: 6px;
   padding: 0 4%;
+  container-type: inline-size;
 }
 .row {
   display: flex;
@@ -139,17 +140,23 @@ const mark = computed(() => (face.value.used > face.value.denom ? `${(face.value
 .emoji.md {
   font-size: 24px;
 }
+/* The number takes the width the emoji, gaps, % and fraction leave, up to its own size. */
 .now {
+  --size: 20px;
+  --fixed: calc(46px + var(--side) * 7.3px);
   color: var(--accent);
   font: 700 20px ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: min(var(--size), calc((100cqi - var(--fixed)) / (var(--chars) * 0.62)));
   line-height: 1;
   white-space: nowrap;
 }
 .now.lg {
-  font-size: 24px;
+  --size: 24px;
+  --fixed: 40px;
 }
 .now.xl {
-  font-size: 28px;
+  --size: 28px;
+  --fixed: calc(54px + var(--side) * 7.3px);
 }
 .now small {
   font-size: 11px;

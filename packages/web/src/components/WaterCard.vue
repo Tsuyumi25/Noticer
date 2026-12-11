@@ -56,7 +56,7 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
     <StatusCorner v-bind="corner" />
     <div class="body">
       <div class="name">{{ card.name }}</div>
-      <div class="content">
+      <div class="content" :style="{ '--chars': now.value.length, '--side': max ? max.value.length + max.unit.length + 1 : 0 }">
         <template v-if="layout === 'row'">
           <div class="row">
             <span class="emoji">{{ card.emoji }}</span>
@@ -134,6 +134,7 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
   justify-content: center;
   gap: 5px;
   padding: 0 4%;
+  container-type: inline-size;
 }
 .row {
   display: flex;
@@ -152,17 +153,23 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
 .emoji.md {
   font-size: 24px;
 }
+/* The number takes the width the emoji, gaps, unit and limit leave, up to its own size: a long one on a narrow card shrinks. */
 .now {
+  --size: 20px;
+  --fixed: calc(46px + var(--side) * 7.3px);
   color: var(--accent);
   font: 700 20px ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: min(var(--size), calc((100cqi - var(--fixed)) / (var(--chars) * 0.62)));
   line-height: 1;
   white-space: nowrap;
 }
 .now.lg {
-  font-size: 24px;
+  --size: 24px;
+  --fixed: 40px;
 }
 .now.xl {
-  font-size: 28px;
+  --size: 28px;
+  --fixed: calc(54px + max(var(--side) * 7.3px, 24px));
 }
 small {
   font-size: 11px;
