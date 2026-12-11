@@ -1,4 +1,5 @@
 .scratch/
+.artideck/
 node_modules/
 dist/
 data/
