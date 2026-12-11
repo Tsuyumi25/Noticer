@@ -152,13 +152,15 @@ export const mcpSchema = z.object({ sql: z.boolean() })
 
 const defaultMcp: z.infer<typeof mcpSchema> = { sql: false }
 
+/** `statusWord`: where a card that has no icon for its state says it in words, or an icon in their place. */
 export const appearanceSchema = z.object({
   palette: z.enum(['indigo', 'sky', 'mist', 'deep', 'green']),
   indicator: z.enum(['color', 'pill']),
   cardLayout: z.enum(['row', 'two', 'fraction']).default('two'),
+  statusWord: z.enum(['corner', 'icon', 'inline']).default('corner'),
 })
 
-const defaultAppearance: z.infer<typeof appearanceSchema> = { palette: 'indigo', indicator: 'color', cardLayout: 'two' }
+const defaultAppearance: z.infer<typeof appearanceSchema> = { palette: 'indigo', indicator: 'color', cardLayout: 'two', statusWord: 'corner' }
 
 export const configSchema = z
   .object({

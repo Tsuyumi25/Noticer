@@ -23,6 +23,9 @@ export const WAVE_SECONDS: Record<CardStatus, number> = { danger: 2, warning: 2.
 
 export const hasStatusIcon = (status: CardStatus) => status === 'good' || status === 'warning' || status === 'danger'
 
+/** A state a card names in words, unless the appearance puts an icon in their place. */
+export type StateWord = 'noLimit' | 'never' | 'ready' | 'tooSoon' | 'almostDue'
+
 /** ≤ 48 hours in hours, otherwise days; one decimal, no trailing .0. */
 export function formatHours(hours: number | null): { value: string; unit: string } {
   if (hours == null || !Number.isFinite(hours)) return { value: '--', unit: '' }

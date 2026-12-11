@@ -18,7 +18,7 @@ export default {
   'dashboard.urgent': '⚠️ Needs attention',
   'dashboard.others': '✅ Everything else',
 
-  'card.since': 'Since last',
+  'card.since': 'Ago',
   'card.never': 'No record',
   'card.noLimit': 'No limit',
   'card.report': 'View report',
@@ -386,4 +386,9 @@ export default {
   'productivity.green': 'Green from',
   'productivity.purple': 'Purple above',
   'productivity.bar': 'Show color bar',
+  'card.limit': 'limit',
+  'appearance.statusWord': 'State words',
+  'appearance.statusWordCorner': 'In the corner',
+  'appearance.statusWordIcon': 'As icons',
+  'appearance.statusWordInline': 'By the number',
 } satisfies Messages

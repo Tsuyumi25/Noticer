@@ -51,8 +51,8 @@ export default {
   'sleep.sky': '空の色',
   'sleep.duration': '長さ',
 
-  'unit.hour': '時間',
-  'unit.day': '日',
+  'unit.hour': 'h',
+  'unit.day': 'd',
   'unit.minute': '分',
 
   'sheet.edit': '編集',
@@ -386,4 +386,9 @@ export default {
   'productivity.green': '緑になる',
   'productivity.purple': '紫になる',
   'productivity.bar': 'カラーバーを表示',
+  'card.limit': '上限',
+  'appearance.statusWord': '状態の表示',
+  'appearance.statusWordCorner': '右上に文字',
+  'appearance.statusWordIcon': 'アイコン',
+  'appearance.statusWordInline': '数字のそば',
 } satisfies Messages

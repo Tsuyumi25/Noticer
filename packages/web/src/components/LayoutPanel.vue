@@ -55,7 +55,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   <aside :aria-label="t('layout.title')" class="flex min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-lg">
     <h2 class="shrink-0 px-4 pt-4 pb-3 text-[15px] font-bold">{{ t('layout.title') }}</h2>
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-      <AppearanceOptions :parts="['background', 'cardLayout']" />
+      <AppearanceOptions :parts="['background', 'cardLayout', 'statusWord']" />
       <p class="mt-5 mb-1 border-t border-zinc-100" />
       <template v-if="stacked">
         <p class="text-sm text-zinc-500">{{ t('layout.editHint') }}</p>

@@ -82,7 +82,7 @@ function toggleSql() {
     <section class="mt-6">
       <h2 class="px-4 pb-1 text-sm text-zinc-500">{{ t('appearance.title') }}</h2>
       <div class="border-y border-zinc-200 bg-white px-4 py-3">
-        <AppearanceOptions :parts="['palette', 'indicator', 'cardLayout']" />
+        <AppearanceOptions :parts="['palette', 'indicator', 'cardLayout', 'statusWord']" />
       </div>
     </section>
 

@@ -5,7 +5,7 @@ import { drawJpeg } from './attachments.ts'
 import './appearance.css'
 import { configQuery } from './queries.ts'
 
-export type AppearancePart = 'palette' | 'indicator' | 'background' | 'cardLayout'
+export type AppearancePart = 'palette' | 'indicator' | 'background' | 'cardLayout' | 'statusWord'
 export type HomeBackground = 'gradient' | 'image'
 
 // Palette and tab style live in the database; the last ones seen are kept on the device only to paint the first frame.

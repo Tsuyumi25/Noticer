@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useQuery } from '@tanstack/vue-query'
+import type { Appearance } from 'server/config'
 import type { CardModel } from 'server/dashboard'
 import { computed } from 'vue'
-import { t } from '../i18n/index.ts'
-import { ACCENT, BACKGROUND, formatHours, hasStatusIcon, WAVE_SECONDS } from '../status.ts'
+import { t, type MessageKey } from '../i18n/index.ts'
+import { configQuery } from '../queries.ts'
+import { ACCENT, BACKGROUND, formatHours, hasStatusIcon, WAVE_SECONDS, type StateWord } from '../status.ts'
 import DailyStrip from './DailyStrip.vue'
 import ReportCorner from './ReportCorner.vue'
 import StatusCorner from './StatusCorner.vue'
@@ -11,18 +14,37 @@ import WaterSurface from './WaterSurface.vue'
 const props = defineProps<{ card: CardModel }>()
 const emit = defineEmits<{ review: [] }>()
 
-const now = computed(() => formatHours(props.card.nowHours))
-const max = computed(() => formatHours(props.card.maxHours))
+const WORDS: Record<StateWord, MessageKey> = {
+  noLimit: 'card.noLimit',
+  never: 'card.never',
+  ready: 'card.ready',
+  tooSoon: 'card.tooSoon',
+  almostDue: 'card.almostDue',
+}
 
-/** Countdown cards get a corner symbol; everything else gets a status word. */
-const corner = computed(() => {
+const { data: config } = useQuery(configQuery)
+const layout = computed<Appearance['cardLayout']>(() => config.value?.appearance.cardLayout ?? 'two')
+const place = computed<Appearance['statusWord']>(() => config.value?.appearance.statusWord ?? 'corner')
+
+const now = computed(() => formatHours(props.card.nowHours))
+const max = computed(() => (props.card.maxHours == null ? null : formatHours(props.card.maxHours)))
+
+/** Countdown cards show their status as an icon; every other state is a word, or an icon in its place. */
+const state = computed<StateWord | null>(() => {
   const { mode, status } = props.card
-  if (mode === 'late' && hasStatusIcon(status)) return { icon: status }
-  if (mode === null) return { word: t('card.noLimit') }
-  if (status === 'unknown') return { word: t('card.never') }
-  if (mode === 'soon') return { word: status === 'good' ? t('card.ready') : t('card.tooSoon') }
-  return { word: t('card.almostDue') }
+  if (mode === 'late' && hasStatusIcon(status)) return null
+  if (mode === null) return 'noLimit'
+  if (status === 'unknown') return 'never'
+  if (mode === 'soon') return status === 'good' ? 'ready' : 'tooSoon'
+  return 'almostDue'
 })
+const corner = computed(() => {
+  if (state.value === null) return { icon: props.card.status }
+  const word = t(WORDS[state.value])
+  if (place.value === 'icon') return { icon: state.value, word }
+  return place.value === 'corner' ? { word } : {}
+})
+const pill = computed(() => (place.value === 'inline' && state.value !== null ? t(WORDS[state.value]) : null))
 
 // A tracked card that has never been recorded has no "since" to show.
 const label = computed(() => (props.card.mode !== null && props.card.nowHours === null ? t('card.never') : t('card.since')))
@@ -35,15 +57,35 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
     <div class="body">
       <div class="name">{{ card.name }}</div>
       <div class="content">
-        <span class="emoji">{{ card.emoji }}</span>
-        <div class="time">
-          <div class="label">{{ label }}</div>
-          <div class="now">{{ now.value }}<small>{{ now.unit }}</small></div>
-          <template v-if="card.maxHours != null">
-            <div class="rule" />
-            <div class="max">{{ max.value }}<small>{{ max.unit }}</small></div>
-          </template>
-        </div>
+        <template v-if="layout === 'row'">
+          <div class="row">
+            <span class="emoji">{{ card.emoji }}</span>
+            <span class="now">{{ now.value }}<small>{{ now.unit }}</small></span>
+            <span v-if="max" class="max">/{{ max.value }}{{ max.unit }}</span>
+          </div>
+          <span v-if="pill" class="pill">{{ pill }}</span>
+        </template>
+        <template v-else-if="layout === 'two'">
+          <div class="row">
+            <span class="emoji">{{ card.emoji }}</span>
+            <span class="now lg">{{ now.value }}<small>{{ now.unit }}</small></span>
+          </div>
+          <div class="meta">
+            <span v-if="pill" class="pill">{{ pill }}</span><template v-else>{{ label }}</template>
+            <template v-if="max"> · {{ t('card.limit') }} {{ max.value }}{{ max.unit }}</template>
+          </div>
+        </template>
+        <template v-else>
+          <div class="row middle">
+            <span class="emoji md">{{ card.emoji }}</span>
+            <span class="now xl">{{ now.value }}<small>{{ now.unit }}</small></span>
+            <span class="side">
+              <span class="meta">{{ label }}</span>
+              <span v-if="max" class="max">/{{ max.value }}{{ max.unit }}</span>
+            </span>
+          </div>
+          <span v-if="pill" class="pill">{{ pill }}</span>
+        </template>
       </div>
       <DailyStrip v-if="card.strip" :strip="card.strip" @report="emit('review')" />
     </div>
@@ -72,7 +114,13 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
   justify-content: space-between;
   padding: 8px var(--edge-x) var(--edge-b);
 }
+/* Clear of the corner on both sides, so the name stays centred. */
 .name {
+  max-width: 100%;
+  padding: 0 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
   font-weight: 600;
   line-height: 1.3;
@@ -81,45 +129,71 @@ const label = computed(() => (props.card.mode !== null && props.card.nowHours ==
   flex: 1;
   width: 100%;
   display: flex;
-  align-items: center;
-  padding: 0 10%;
-}
-.emoji {
-  flex: 1;
-  text-align: center;
-  font-size: 24px;
-  line-height: 1;
-}
-.time {
-  flex: 3;
-  min-width: 0;
-  display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 4%;
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.row.middle {
+  align-items: center;
+}
+.emoji {
+  font-size: 18px;
   line-height: 1;
 }
-.label {
-  font-size: 11px;
-  color: var(--color-slate-500);
+.emoji.md {
+  font-size: 24px;
 }
 .now {
   color: var(--accent);
   font: 700 20px ui-monospace, 'SF Mono', Menlo, monospace;
+  line-height: 1;
   white-space: nowrap;
 }
-.max {
-  color: var(--color-gray-700);
-  font: 12px ui-monospace, 'SF Mono', Menlo, monospace;
+.now.lg {
+  font-size: 24px;
+}
+.now.xl {
+  font-size: 28px;
 }
 small {
   font-size: 11px;
   margin-left: 1px;
 }
-.rule {
-  width: 48px;
-  height: 1px;
-  background: var(--color-gray-700);
-  opacity: 0.2;
+.max {
+  color: var(--color-gray-700);
+  font: 12px ui-monospace, 'SF Mono', Menlo, monospace;
+  white-space: nowrap;
+}
+.meta {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--color-slate-500);
+  white-space: nowrap;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.1;
+}
+.pill {
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-white) 80%, transparent);
+  white-space: nowrap;
 }
 </style>

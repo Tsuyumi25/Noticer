@@ -50,8 +50,8 @@ export default {
   'sleep.sky': '天色',
   'sleep.duration': '時長',
 
-  'unit.hour': '時',
-  'unit.day': '天',
+  'unit.hour': 'h',
+  'unit.day': 'd',
   'unit.minute': '分',
 
   'sheet.edit': '編輯',
@@ -385,4 +385,9 @@ export default {
   'productivity.green': '綠色從',
   'productivity.purple': '紫色超過',
   'productivity.bar': '顯示分段長條',
+  'card.limit': '上限',
+  'appearance.statusWord': '狀態字',
+  'appearance.statusWordCorner': '角落文字',
+  'appearance.statusWordIcon': '角落圖示',
+  'appearance.statusWordInline': '數字旁',
 } as const

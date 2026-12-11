@@ -539,19 +539,19 @@ describe('strip style', () => {
 })
 
 describe('appearance', () => {
-  it('starts indigo with a colour-only tab and two-line cards, and keeps the appearance it is given', async () => {
+  it('starts indigo with a colour-only tab, two-line cards and state words in the corner, and keeps the appearance it is given', async () => {
     const { store, send } = setup()
-    expect(store.read().appearance).toEqual({ palette: 'indigo', indicator: 'color', cardLayout: 'two' })
-    const appearance = { palette: 'sky', indicator: 'pill', cardLayout: 'fraction' }
+    expect(store.read().appearance).toEqual({ palette: 'indigo', indicator: 'color', cardLayout: 'two', statusWord: 'corner' })
+    const appearance = { palette: 'sky', indicator: 'pill', cardLayout: 'fraction', statusWord: 'inline' }
     expect((await send('PUT', '/api/appearance', appearance)).status).toBe(204)
     expect(store.read().appearance).toEqual(appearance)
   })
 
-  it('refuses an unknown palette, tab style or card layout, and leaves the saved appearance alone', async () => {
+  it('refuses an unknown palette, tab style, card layout or state word place, and leaves the saved appearance alone', async () => {
     const { store, send } = setup()
-    const saved = { palette: 'green', indicator: 'pill', cardLayout: 'row' }
+    const saved = { palette: 'green', indicator: 'pill', cardLayout: 'row', statusWord: 'icon' }
     await send('PUT', '/api/appearance', saved)
-    for (const bad of [{ palette: 'purple' }, { indicator: 'underline' }, { cardLayout: 'grid' }]) {
+    for (const bad of [{ palette: 'purple' }, { indicator: 'underline' }, { cardLayout: 'grid' }, { statusWord: 'tooltip' }]) {
       expect((await send('PUT', '/api/appearance', { ...saved, ...bad })).status).toBe(400)
     }
     expect(store.read().appearance).toEqual(saved)

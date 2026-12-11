@@ -26,6 +26,11 @@ const CARD_LAYOUTS: { value: Appearance['cardLayout']; label: MessageKey }[] = [
   { value: 'two', label: 'appearance.cardLayoutTwo' },
   { value: 'fraction', label: 'appearance.cardLayoutFraction' },
 ]
+const STATUS_WORDS: { value: Appearance['statusWord']; label: MessageKey }[] = [
+  { value: 'corner', label: 'appearance.statusWordCorner' },
+  { value: 'icon', label: 'appearance.statusWordIcon' },
+  { value: 'inline', label: 'appearance.statusWordInline' },
+]
 
 const { data: config } = useQuery(configQuery)
 const queryClient = useQueryClient()
@@ -103,6 +108,22 @@ async function onFile(e: Event) {
           :class="config.appearance.cardLayout === o.value ? 'bg-white font-semibold text-zinc-900 shadow-sm' : 'text-zinc-600'"
           :aria-pressed="config.appearance.cardLayout === o.value"
           @click="choose({ cardLayout: o.value })"
+        >
+          {{ t(o.label) }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="parts.includes('statusWord') && config">
+      <p class="mb-1.5 text-xs font-semibold text-zinc-500">{{ t('appearance.statusWord') }}</p>
+      <div class="flex rounded-xl bg-zinc-100 p-1">
+        <button
+          v-for="o in STATUS_WORDS"
+          :key="o.value"
+          class="h-11 flex-1 rounded-lg text-sm"
+          :class="config.appearance.statusWord === o.value ? 'bg-white font-semibold text-zinc-900 shadow-sm' : 'text-zinc-600'"
+          :aria-pressed="config.appearance.statusWord === o.value"
+          @click="choose({ statusWord: o.value })"
         >
           {{ t(o.label) }}
         </button>
