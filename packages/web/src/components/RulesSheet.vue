@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { Trash2 } from 'lucide-vue-next'
+import type { Productivity } from 'server/config'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api } from '../api.ts'
 import { refetchAfterEventWrite } from '../eventWrites.ts'
 import { t } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
 import { isDesktop } from '../viewport.ts'
+import ProductivitySettings from './ProductivitySettings.vue'
 import RulesEditor from './rules/RulesEditor.vue'
 
 const props = defineProps<{ cardId: string }>()
@@ -28,19 +30,23 @@ const confirming = ref(false)
 
 const name = ref('')
 const emoji = ref('')
+/** Only for the productivity card, which takes these settings instead of rules. */
+const settings = ref<Productivity | null>(null)
 let filled = false
 watch(
-  () => data.value?.card,
-  (card) => {
-    if (!card || filled) return
+  () => data.value,
+  (loaded) => {
+    if (!loaded || filled) return
     filled = true
-    name.value = card.name
-    emoji.value = card.emoji
+    name.value = loaded.card.name
+    emoji.value = loaded.card.emoji
+    settings.value = loaded.productivity
   },
   { immediate: true },
 )
 const renamed = computed(() => !!data.value && (name.value.trim() !== data.value.card.name || emoji.value.trim() !== data.value.card.emoji))
-const dirty = computed(() => !!editor.value?.dirty || renamed.value)
+const retuned = computed(() => settings.value !== null && JSON.stringify(settings.value) !== JSON.stringify(data.value?.productivity))
+const dirty = computed(() => !!editor.value?.dirty || renamed.value || retuned.value)
 const blank = computed(() => name.value.trim() === '' || emoji.value.trim() === '')
 
 const queryClient = useQueryClient()
@@ -52,6 +58,10 @@ const save = useMutation({
     }
     if (editor.value?.dirty) {
       const res = await api.cards[':cardId'].rules.$put({ param: { cardId: props.cardId }, json: editor.value.draft })
+      if (!res.ok) throw new Error(t('rules.saveFailed', { status: res.status }))
+    }
+    if (retuned.value) {
+      const res = await api.cards[':cardId'].productivity.$put({ param: { cardId: props.cardId }, json: settings.value! })
       if (!res.ok) throw new Error(t('rules.saveFailed', { status: res.status }))
     }
   },
@@ -147,7 +157,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <input v-model="name" class="h-11 w-full rounded-xl border border-zinc-300 px-3 text-base" />
               </label>
             </div>
-            <RulesEditor ref="editor" :data="data" />
+            <ProductivitySettings v-if="settings" v-model="settings" />
+            <RulesEditor v-else ref="editor" :data="data" />
             <div class="px-4 pt-6">
               <button class="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white font-semibold text-red-600 ring-1 ring-zinc-200" @click="deleting = true">
                 <Trash2 :size="18" />{{ t('rules.deleteCard') }}

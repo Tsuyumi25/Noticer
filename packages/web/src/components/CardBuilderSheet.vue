@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { Lock, Plus } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { PRODUCTIVITY_CARD } from 'server/productivity'
 import { api } from '../api.ts'
 import { t, tn } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
@@ -114,6 +115,18 @@ const create = useMutation({
   },
 })
 
+const hasProductivity = computed(() => (cards.value ?? []).some((c) => c.id === PRODUCTIVITY_CARD))
+const addProductivity = useMutation({
+  mutationFn: async () => {
+    const res = await api.productivity.$post({ json: { name: t('productivity.name'), emoji: '⚡', unit: t('productivity.cells') } })
+    if (!res.ok) throw new Error(t('builder.failed', { status: res.status }))
+  },
+  onSuccess: () => {
+    for (const key of ['cards', 'dashboard', 'config', 'pure', 'cardTags']) queryClient.invalidateQueries({ queryKey: [key] })
+    leave()
+  },
+})
+
 const confirming = ref(false)
 const centered = isDesktop.value
 const overlayClass = centered ? 'absolute inset-0 flex items-center justify-center bg-black/40' : 'absolute inset-0 flex items-end bg-black/40'
@@ -163,6 +176,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
         <div v-if="root === null" class="flex min-h-0 flex-1 flex-col">
           <div class="shrink-0 px-4 pb-2">
+            <template v-if="cards && !hasProductivity">
+              <p class="mb-1.5 text-sm text-zinc-500">{{ t('builder.special') }}</p>
+              <div class="chips mb-3">
+                <button class="chip" :disabled="addProductivity.isPending.value" @click="addProductivity.mutate()">
+                  <span class="emoji">⚡</span>{{ t('productivity.name') }}
+                </button>
+              </div>
+            </template>
             <p class="mb-1.5 text-sm text-zinc-500">{{ t('builder.pickTag') }}</p>
             <input v-model="query" class="h-11 w-full rounded-xl border border-zinc-300 px-3 text-base" :aria-label="t('builder.pickTag')" />
           </div>
@@ -225,7 +246,9 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </div>
 
         <footer class="shrink-0 border-t border-zinc-200 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <p v-if="create.error.value" class="mb-2 text-center text-sm text-red-600">{{ create.error.value.message }}</p>
+          <p v-if="create.error.value || addProductivity.error.value" class="mb-2 text-center text-sm text-red-600">
+            {{ (create.error.value ?? addProductivity.error.value)!.message }}
+          </p>
           <div class="flex gap-3">
             <button class="h-12 flex-1 rounded-xl bg-zinc-100 font-semibold" @click="requestClose">{{ t('common.cancel') }}</button>
             <button

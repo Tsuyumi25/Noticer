@@ -229,4 +229,14 @@ watch([() => props.strip, style], () => void fit(), { deep: true })
   --line: var(--color-gray-300);
   --ink: var(--color-gray-500);
 }
+.s-blue {
+  --bg: var(--color-blue-100);
+  --line: var(--color-blue-300);
+  --ink: var(--color-blue-800);
+}
+.s-purple {
+  --bg: var(--color-purple-100);
+  --line: var(--color-purple-300);
+  --ink: var(--color-purple-800);
+}
 </style>

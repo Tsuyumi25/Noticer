@@ -7,6 +7,7 @@ import { CELLS_PER_CARD, fitScale, pinOf, pinRect, placeStack, sizeStep, stepSca
 import { t } from '../i18n/index.ts'
 import { useLayoutSave } from '../layoutSave.ts'
 import type { SheetCard } from './CheckinSheet.vue'
+import ProductivityCard from './ProductivityCard.vue'
 import SleepCard from './SleepCard.vue'
 import WaterCard from './WaterCard.vue'
 
@@ -37,11 +38,13 @@ onUnmounted(() => observer.disconnect())
 
 const cards = computed(() => [...props.dashboard.urgent, ...props.dashboard.others])
 const sleep = computed(() => props.dashboard.sleep)
+const productivity = computed(() => props.dashboard.productivity)
 const measured = computed(() => width.value > 0 && height.value > 0)
 
 const sections = computed(() => {
   const parts = [
     ...(sleep.value ? [{ slots: 2 }] : []),
+    ...(productivity.value ? [{ slots: 1 }] : []),
     ...[props.dashboard.urgent, props.dashboard.others].filter((list) => list.length).map((list) => ({ slots: list.length })),
   ]
   const columnsAt = (scale: number) => Math.max(2, Math.floor((width.value / scale + GAP) / (CARD_W + GAP)))
@@ -54,7 +57,10 @@ type Entry = { id: string; step: Step } & ({ kind: 'card'; card: CardModel } | {
 const entries = computed(() => {
   const list: Entry[] = []
   if (sleep.value) list.push({ id: SLEEP_ID, kind: 'sleep', step: sizeStep(sleep.value.status, null, null) })
-  for (const card of cards.value) list.push({ id: card.id, kind: 'card', card, step: sizeStep(card.status, card.nowHours, card.maxHours) })
+  // Among cards of one size the productivity card comes right after sleep, as it has its own section when sections are on.
+  for (const card of [...(productivity.value ? [productivity.value] : []), ...cards.value]) {
+    list.push({ id: card.id, kind: 'card', card, step: sizeStep(card.status, card.nowHours, card.maxHours) })
+  }
   return list.map((entry, i) => ({ entry, i })).sort((a, b) => b.entry.step - a.entry.step || a.i - b.i).map((x) => x.entry)
 })
 
@@ -218,6 +224,12 @@ onUnmounted(() => {
             <SleepCard class="wide" :sleep="sleep" @open="emit('open', $event)" @review="emit('review', $event)" />
           </div>
         </template>
+        <template v-if="productivity">
+          <h2 class="section">{{ productivity.emoji }} {{ productivity.name }}</h2>
+          <div class="board-row">
+            <ProductivityCard :card="productivity" class="cursor-pointer" @review="emit('review', productivity.id)" @click="emit('open', productivity)" />
+          </div>
+        </template>
         <template v-for="part in ['urgent', 'others'] as const" :key="part">
           <template v-if="dashboard[part].length">
             <h2 class="section">{{ t(part === 'urgent' ? 'dashboard.urgent' : 'dashboard.others') }}</h2>
@@ -263,7 +275,8 @@ onUnmounted(() => {
               }"
             >
               <SleepCard v-if="entry.kind === 'sleep' && sleep" :sleep="sleep" @open="emit('open', $event)" @review="emit('review', $event)" />
-              <WaterCard
+              <component
+                :is="entry.card.productivity ? ProductivityCard : WaterCard"
                 v-else-if="entry.kind === 'card'"
                 @review="emit('review', entry.card.id)"
                 :card="entry.card"

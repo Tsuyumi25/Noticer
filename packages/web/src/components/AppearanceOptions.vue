@@ -21,6 +21,11 @@ const INDICATORS: { value: Appearance['indicator']; label: MessageKey }[] = [
   { value: 'color', label: 'appearance.indicatorColor' },
   { value: 'pill', label: 'appearance.indicatorPill' },
 ]
+const CARD_LAYOUTS: { value: Appearance['cardLayout']; label: MessageKey }[] = [
+  { value: 'row', label: 'appearance.cardLayoutRow' },
+  { value: 'two', label: 'appearance.cardLayoutTwo' },
+  { value: 'fraction', label: 'appearance.cardLayoutFraction' },
+]
 
 const { data: config } = useQuery(configQuery)
 const queryClient = useQueryClient()
@@ -82,6 +87,22 @@ async function onFile(e: Event) {
           :class="config.appearance.indicator === o.value ? 'bg-white font-semibold text-zinc-900 shadow-sm' : 'text-zinc-600'"
           :aria-pressed="config.appearance.indicator === o.value"
           @click="choose({ indicator: o.value })"
+        >
+          {{ t(o.label) }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="parts.includes('cardLayout') && config">
+      <p class="mb-1.5 text-xs font-semibold text-zinc-500">{{ t('appearance.cardLayout') }}</p>
+      <div class="flex rounded-xl bg-zinc-100 p-1">
+        <button
+          v-for="o in CARD_LAYOUTS"
+          :key="o.value"
+          class="h-11 flex-1 rounded-lg text-sm"
+          :class="config.appearance.cardLayout === o.value ? 'bg-white font-semibold text-zinc-900 shadow-sm' : 'text-zinc-600'"
+          :aria-pressed="config.appearance.cardLayout === o.value"
+          @click="choose({ cardLayout: o.value })"
         >
           {{ t(o.label) }}
         </button>

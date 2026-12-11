@@ -11,6 +11,7 @@ import EventEditor from '../components/EventEditor.vue'
 import LayoutPanel from '../components/LayoutPanel.vue'
 import RecentPanel from '../components/RecentPanel.vue'
 import ReviewSheet from '../components/ReviewSheet.vue'
+import ProductivityCard from '../components/ProductivityCard.vue'
 import SleepCard from '../components/SleepCard.vue'
 import StyleSheet from '../components/StyleSheet.vue'
 import WaterCard from '../components/WaterCard.vue'
@@ -88,30 +89,22 @@ function closeStyle() {
         <h2 class="section">{{ t('dashboard.sleep') }}</h2>
         <SleepCard :sleep="data.sleep" @open="opened = $event" @review="openReview" />
       </template>
+      <template v-if="data.productivity">
+        <h2 class="section">{{ data.productivity.emoji }} {{ data.productivity.name }}</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <ProductivityCard :card="data.productivity" class="cursor-pointer" @review="openReview(data.productivity.id)" @click="opened = data.productivity" />
+        </div>
+      </template>
       <template v-if="data.urgent.length">
         <h2 class="section">{{ t('dashboard.urgent') }}</h2>
         <div class="grid grid-cols-2 gap-2">
-          <WaterCard
-            v-for="card in data.urgent"
-            :key="card.id"
-            @review="openReview(card.id)"
-            :card="card"
-            class="cursor-pointer"
-            @click="opened = card"
-          />
+          <WaterCard v-for="card in data.urgent" :key="card.id" @review="openReview(card.id)" :card="card" class="cursor-pointer" @click="opened = card" />
         </div>
       </template>
       <template v-if="data.others.length">
         <h2 class="section">{{ t('dashboard.others') }}</h2>
         <div class="grid grid-cols-2 gap-2">
-          <WaterCard
-            v-for="card in data.others"
-            :key="card.id"
-            @review="openReview(card.id)"
-            :card="card"
-            class="cursor-pointer"
-            @click="opened = card"
-          />
+          <WaterCard v-for="card in data.others" :key="card.id" @review="openReview(card.id)" :card="card" class="cursor-pointer" @click="opened = card" />
         </div>
       </template>
       <div class="mt-1 grid grid-cols-2 gap-2 rounded-2xl border-2 border-indigo-300 bg-white/95 p-2 shadow-md">

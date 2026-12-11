@@ -42,7 +42,7 @@ onUnmounted(() => {
     @touchcancel="onTouchEnd"
   >
     <div class="mx-auto mb-1 h-1.5 w-10 rounded-full bg-zinc-300" />
-    <AppearanceOptions :parts="['background']" class="mt-2 mb-4" />
+    <AppearanceOptions :parts="['background', 'cardLayout']" class="mt-2 mb-4" />
     <h2 class="mb-2 flex h-11 items-center font-semibold">{{ t('strip.title') }}</h2>
     <StripOptions />
   </div>

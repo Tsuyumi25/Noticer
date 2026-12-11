@@ -71,7 +71,7 @@ const months = computed<Month[]>(() => {
 
 function show(value: CalendarDay['value']): string {
   if (value === null || value === 0) return ''
-  if (typeof value === 'number') return value.toFixed(data.value?.card.decimals ?? 0)
+  if (typeof value === 'number') return `${value.toFixed(data.value?.card.decimals ?? 0)}${data.value?.card.percent ? '%' : ''}`
   return value
 }
 
@@ -218,6 +218,14 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 .s-danger {
   background: var(--color-red-200);
   color: var(--color-red-800);
+}
+.s-blue {
+  background: var(--color-blue-100);
+  color: var(--color-blue-800);
+}
+.s-purple {
+  background: var(--color-purple-100);
+  color: var(--color-purple-800);
 }
 .today {
   box-shadow: inset 0 0 0 2px var(--color-indigo-600);

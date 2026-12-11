@@ -8,6 +8,7 @@ import type { Config, ConfigStore } from './config.ts'
 import { buildDashboard, type CardModel } from './dashboard.ts'
 import type { DB } from './db.ts'
 import { listEvents, searchEvents, type EventRecord } from './events.ts'
+import { denominators, PRODUCTIVITY_CARD } from './productivity.ts'
 import { PURE_CARD } from './pure.ts'
 import { cardCalendar } from './review.ts'
 import { analyzeSleep } from './sleep-analysis.ts'
@@ -129,7 +130,7 @@ function buildServer(db: DB, store: ConfigStore): McpServer {
     },
     () => {
       const now = Math.floor(Date.now() / 1000)
-      const board = buildDashboard(store.read(), listEvents(db, 0, now + 1), now)
+      const board = buildDashboard(store.read(), listEvents(db, 0, now + 1), now, denominators(db, PRODUCTIVITY_CARD))
       const sleep = board.sleep && {
         state: board.sleep.state,
         status: board.sleep.status,
@@ -137,7 +138,8 @@ function buildServer(db: DB, store: ConfigStore): McpServer {
         lastSleepHours: hours(board.sleep.lastSleepHours),
         predictedSleepAt: board.sleep.predictedSleepAt === null ? null : localTime(board.sleep.predictedSleepAt),
       }
-      return json({ now: localTime(now), sleep, cards: [...board.urgent, ...board.others].map((card) => describeCard(card, lastDays(now, 6))) })
+      const cards = [...(board.productivity ? [board.productivity] : []), ...board.urgent, ...board.others]
+      return json({ now: localTime(now), sleep, cards: cards.map((card) => describeCard(card, lastDays(now, 6))) })
     },
   )
 
@@ -222,7 +224,7 @@ function buildServer(db: DB, store: ConfigStore): McpServer {
       const last = to ?? localDay(today)
       const first = from ?? localDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29))
       if (first > last) return fail('`from` is after `to`.')
-      const calendar = cardCalendar(config, card, listEvents(db, 0, now + 1), now)
+      const calendar = cardCalendar(config, card, listEvents(db, 0, now + 1), now, denominators(db, card.id))
       return json({
         card: { id: card.id, name: card.name, emoji: card.emoji },
         days: calendar.days.filter((d) => d.date >= first && d.date <= last),

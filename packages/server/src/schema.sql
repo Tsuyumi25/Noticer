@@ -89,4 +89,12 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL CHECK (json_valid(value))
 ) STRICT;
 
+-- A day whose productivity card holds other than its default number of cells; `day_key` as the card names its days.
+CREATE TABLE IF NOT EXISTS day_denominators (
+  card_id TEXT    NOT NULL,
+  day_key TEXT    NOT NULL,
+  denom   INTEGER NOT NULL CHECK (denom > 0),
+  PRIMARY KEY (card_id, day_key)
+) STRICT;
+
 PRAGMA user_version = 2;

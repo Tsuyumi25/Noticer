@@ -7,12 +7,14 @@ import { refetchAfterEventWrite } from '../eventWrites.ts'
 import { locale, t } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
 import { PAD_ROW_COMPONENTS } from '../plugins/index.ts'
+import { PRODUCTIVITY_CARD } from 'server/productivity'
 import type { Attachment } from '../attachments.ts'
 import { absoluteTime, relativeTime } from '../time.ts'
 import AttachmentField from './AttachmentField.vue'
 import TagPicker from './TagPicker.vue'
 import TimeOffsetPopup from './TimeOffsetPopup.vue'
 import ValuePad from './ValuePad.vue'
+import ProductivityMeter from './ProductivityMeter.vue'
 import VersionTabs from './VersionTabs.vue'
 import CheckinCalendar from './CheckinCalendar.vue'
 import { isDesktop } from '../viewport.ts'
@@ -37,6 +39,8 @@ export interface SheetEvent {
 const props = defineProps<{ card: SheetCard; event?: SheetEvent; versions?: VersionPick; instant?: boolean; docked?: boolean }>()
 const emit = defineEmits<{ close: []; version: [index: number] }>()
 const gone = computed(() => pickedDeleted(props.versions))
+/** The productivity card picks its own tag's number on a grid of the day's cells instead of a keypad. */
+const productive = props.card.id === PRODUCTIVITY_CARD
 
 const initialNote = props.event?.note ?? ''
 const note = ref(initialNote)
@@ -92,12 +96,42 @@ watch(
     }
     initialAmounts = JSON.stringify(amounts.value)
     initialChoices = JSON.stringify(choices.value)
-    if (!props.event) pad.value = list.values.find((v) => v.auto && v.open)?.tag ?? null
+    if (!props.event && !productive) pad.value = list.values.find((v) => v.auto && v.open)?.tag ?? null
+    if (!props.event && productive) {
+      for (const v of list.values) if (v.auto) amounts.value[v.tag] = null
+      initialAmounts = JSON.stringify(amounts.value)
+    }
   },
   { immediate: true },
 )
 const specOf = computed(() => new Map((inputs.value?.values ?? []).map((v) => [v.tag, v])))
 const autoValues = computed(() => (inputs.value?.values ?? []).filter((v) => v.auto))
+
+const cellsTag = computed(() => (productive ? (autoValues.value[0]?.tag ?? null) : null))
+const dayAt = computed(() => (happenedAt.value === null ? undefined : Math.floor(happenedAt.value / 1000)))
+const { data: day } = useQuery({
+  queryKey: computed(() => ['productivityDay', dayAt.value ?? 'now', props.event?.id ?? null]),
+  enabled: productive,
+  queryFn: async () => {
+    const query = { ...(dayAt.value === undefined ? {} : { at: String(dayAt.value) }), ...(props.event ? { except: String(props.event.id) } : {}) }
+    const res = await api.productivity.day.$get({ query })
+    if (!res.ok) throw new Error(`productivity day: ${res.status}`)
+    return res.json()
+  },
+})
+const pickedCells = computed(() => (cellsTag.value === null ? 0 : (amounts.value[cellsTag.value] ?? 0)))
+function pickCells(n: number) {
+  if (cellsTag.value !== null) amounts.value[cellsTag.value] = n > 0 ? n : null
+}
+const setDenom = useMutation({
+  mutationFn: async (denom: number) => {
+    const res = await api.productivity.day.$put({ json: { ...(dayAt.value === undefined ? {} : { at: dayAt.value }), denom } })
+    if (!res.ok) throw new Error(`productivity day: ${res.status}`)
+  },
+  onSuccess: () => {
+    for (const key of ['productivityDay', 'dashboard']) queryClient.invalidateQueries({ queryKey: [key] })
+  },
+})
 
 // Picking a value tag puts in its default; dropping it drops the number.
 watch(tags, (next, prev) => {
@@ -186,8 +220,9 @@ const panelClass = floating ? 'w-full max-w-sm rounded-2xl bg-white p-4' : 'w-fu
 const { sheet, sheetStyle, backdrop, animated, leaving, leave, settle, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } =
   useSheetDrag({
     onRequestClose: requestClose,
-    // While editing, a press on a tag may become a drag; it must not pull the sheet.
-    canDrag: (e) => !confirming.value && !deleting.value && !(editing.value && (e.target as Element).closest('[data-tag]')),
+    // While editing, a press on a tag may become a drag; it must not pull the sheet. Neither may painting cells.
+    canDrag: (e) =>
+      !confirming.value && !deleting.value && !(editing.value && (e.target as Element).closest('[data-tag]')) && !(e.target as Element).closest('[data-cells]'),
     instant: props.instant,
     centered,
     docked,
@@ -261,7 +296,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 {{ timeLabel }}<ChevronRight :size="18" class="text-zinc-400" />
               </span>
             </button>
-            <div v-if="autoValues.length" class="mt-3 flex flex-wrap gap-2">
+            <div v-if="autoValues.length && !productive" class="mt-3 flex flex-wrap gap-2">
               <span v-for="v in autoValues" :key="v.tag" class="vchip" :class="{ active: pad === v.tag }">
                 <span class="vname">{{ v.tag }}</span>
                 <button class="vamount" @click="pad = v.tag">{{ amountText(v.tag) }}<small>{{ v.unit }}</small></button>
@@ -301,6 +336,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               :placeholder="t('sheet.notePlaceholder')"
               class="mt-4 w-full resize-none rounded-xl border border-zinc-200 p-3 text-base outline-none focus:border-indigo-400"
             />
+            <ProductivityMeter v-if="productive && day" :day="day" :model-value="pickedCells" :tags="tags ?? []" @update:model-value="pickCells" @denom="setDenom.mutate" />
             <AttachmentField v-model="attachments" v-model:busy="uploading" />
           </div>
           <ValuePad
@@ -349,7 +385,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <button class="h-12 flex-1 rounded-xl bg-zinc-100 font-semibold" @click="requestClose">{{ t('common.cancel') }}</button>
                 <button
                   class="h-12 flex-1 rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-40"
-                  :disabled="choices === null || missing.length > 0 || uploading || submit.isPending.value || leaving"
+                  :disabled="choices === null || missing.length > 0 || uploading || submit.isPending.value || leaving || (productive && pickedCells === 0)"
                   @click="submit.mutate()"
                 >
                   {{ t(event ? 'sheet.save' : 'sheet.submit') }}

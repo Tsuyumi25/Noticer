@@ -35,7 +35,7 @@ const cardNames = computed(() => {
   const d = dashboard.value
   const map = new Map<string, { name: string; emoji: string }>()
   if (!d) return map
-  for (const c of [...d.urgent, ...d.others]) map.set(c.id, c)
+  for (const c of [...(d.productivity ? [d.productivity] : []), ...d.urgent, ...d.others]) map.set(c.id, c)
   if (d.sleep) {
     map.set(d.sleep.sleepCard.id, d.sleep.sleepCard)
     map.set(d.sleep.wakeCard.id, d.sleep.wakeCard)

@@ -6,7 +6,7 @@ export const WAKE_CARD = 'sleep_end'
 
 const AWAKE = { good: 8, pending: 11, warning: 16 }
 const ASLEEP = { warning: 6, good: 7, tooLong: 10 }
-const STALE_HOURS = { awake: 30, asleep: 20 }
+export const STALE_HOURS = { awake: 30, asleep: 20 }
 const MAX_BLOCK_HOURS = 20
 const NEXT_SLEEP = { minWake: 8, maxWake: 30, halfLifeDays: 28, minSamples: 5 }
 
@@ -42,6 +42,18 @@ export function blocksOf(events: EventRecord[]): SleepBlock[] {
     }
   }
   return blocks
+}
+
+/** The wake events that end a main sleep, oldest first; `events` must be the sleep/wake log alone. */
+export function mainWakes(events: EventRecord[]): EventRecord[] {
+  const wakes: EventRecord[] = []
+  for (let i = 0; i < events.length - 1; i++) {
+    const a = events[i]!
+    const b = events[i + 1]!
+    const hours = (b.eventAt - a.eventAt) / 3600
+    if (a.cardId === SLEEP_CARD && b.cardId === WAKE_CARD && hours >= MAIN_SLEEP_HOURS && hours <= MAX_BLOCK_HOURS) wakes.push(b)
+  }
+  return wakes
 }
 
 /** Recency-weighted median of past wake spans longer than the hours already awake. */

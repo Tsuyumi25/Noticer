@@ -4,12 +4,25 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { AttachmentFiles, findAttachment, MAX_ATTACHMENT_BYTES, MAX_THUMB_BYTES, saveUpload, sendFile, thumbType, unknownAttachments } from './attachments.ts'
 import { checkinTags, createCheckin, deleteCheckin, findEvent, pickedTags, updateCheckin } from './checkin.ts'
-import { appearanceSchema, layoutSchema, mcpSchema, rootUnits, rulesSchema, stripSchema, tagGroupsSchema, valueSpecSchema, type Config, type ConfigStore } from './config.ts'
+import {
+  appearanceSchema,
+  layoutSchema,
+  mcpSchema,
+  productivitySchema,
+  rootUnits,
+  rulesSchema,
+  stripSchema,
+  tagGroupsSchema,
+  valueSpecSchema,
+  type Config,
+  type ConfigStore,
+} from './config.ts'
 import { PURE_CARD } from './pure.ts'
 import { buildDashboard } from './dashboard.ts'
 import type { DB } from './db.ts'
 import { dayCounts, listConflicts, listEvents, listMedia, searchEvents } from './events.ts'
 import { cardInputs, readFacts, type FactRow } from './facts.ts'
+import { buildDay, dayWindows, defaultProductivity, denominators, forgetDenominators, PRODUCTIVITY_CARD, setDenominator, settingsOf } from './productivity.ts'
 import { cardCalendar, reportCounts } from './review.ts'
 import { analyzeSleep } from './sleep-analysis.ts'
 import { blocksOf, sleepEvents, SLEEP_CARD, WAKE_CARD } from './sleep.ts'
@@ -44,6 +57,18 @@ const searchQuery = z.object({
 const sleepAnalysisQuery = z.object({
   days: z.coerce.number().int().min(30).max(730).default(365),
   at: z.coerce.number().int().optional(),
+})
+
+/** The day `at` falls in, by the productivity card's own day; `except` leaves out the event being edited. */
+const productivityDayQuery = z.object({ at: z.coerce.number().int().optional(), except: z.coerce.number().int().optional() })
+
+const productivityDayBody = z.object({ at: z.number().int().optional(), denom: z.number().int().min(1).max(999) })
+
+/** Name, emoji and the unit its cells are kept in come in the reader's language. */
+const newProductivityBody = z.object({
+  name: z.string().trim().min(1),
+  emoji: z.string().trim().min(1),
+  unit: valueSpecSchema.shape.unit,
 })
 
 // A backdated checkin keeps created_at at submit time and moves event_at by a non-positive offset.
@@ -129,7 +154,54 @@ const api = new Hono<Env>()
   .get('/conflicts', (c) => c.json(listConflicts(c.var.db)))
   .get('/dashboard', zValidator('query', dashboardQuery), (c) => {
     const now = c.req.valid('query').at ?? Math.floor(Date.now() / 1000)
-    return c.json(buildDashboard(c.var.store.read(), listEvents(c.var.db, 0, now + 1), now))
+    return c.json(buildDashboard(c.var.store.read(), listEvents(c.var.db, 0, now + 1), now, denominators(c.var.db, PRODUCTIVITY_CARD)))
+  })
+  .post('/productivity', zValidator('json', newProductivityBody), (c) => {
+    const { name, emoji, unit } = c.req.valid('json')
+    if (c.var.store.read().cards.some((k) => k.id === PRODUCTIVITY_CARD)) return c.json({ error: 'there is a productivity card already' }, 409)
+    c.var.store.update((raw) => {
+      raw.cards.push({
+        id: PRODUCTIVITY_CARD,
+        name,
+        root: name,
+        emoji,
+        rules: { find: { match: 'all', blocks: [] }, now: {}, back: { span: 'day', measure: { kind: 'total', unit }, want: { kind: 'off' } } },
+        productivity: defaultProductivity,
+      })
+      raw.tagGroups ??= {}
+      const own = raw.tagGroups[name]
+      raw.tagGroups[name] = { ...own, groups: own?.groups ?? [], values: { ...own?.values, [name]: { unit, decimals: 0 } } }
+    })
+    return c.json({ id: PRODUCTIVITY_CARD }, 201)
+  })
+  .get('/productivity/day', zValidator('query', productivityDayQuery), (c) => {
+    const config = c.var.store.read()
+    const card = config.cards.find((k) => k.id === PRODUCTIVITY_CARD)
+    if (!card) return c.json({ error: 'no productivity card' }, 404)
+    const now = Math.floor(Date.now() / 1000)
+    const { at = now, except } = c.req.valid('query')
+    const events = listEvents(c.var.db, 0, Math.max(at, now) + 1)
+    const window = dayWindows(settingsOf(card).dayCut, events, at, 1)[0]!
+    return c.json(buildDay(config, card, events, window, denominators(c.var.db, card.id), except))
+  })
+  .put('/productivity/day', zValidator('json', productivityDayBody), (c) => {
+    const card = c.var.store.read().cards.find((k) => k.id === PRODUCTIVITY_CARD)
+    if (!card) return c.json({ error: 'no productivity card' }, 404)
+    const now = Math.floor(Date.now() / 1000)
+    const { at = now, denom } = c.req.valid('json')
+    const window = dayWindows(settingsOf(card).dayCut, listEvents(c.var.db, 0, Math.max(at, now) + 1), at, 1)[0]!
+    setDenominator(c.var.db, card, window.key, denom)
+    return c.body(null, 204)
+  })
+  .put('/cards/:cardId/productivity', zValidator('json', productivitySchema), (c) => {
+    if (c.req.param('cardId') !== PRODUCTIVITY_CARD || !c.var.store.read().cards.some((k) => k.id === PRODUCTIVITY_CARD)) {
+      return c.json({ error: 'not a productivity card' }, 404)
+    }
+    const productivity = c.req.valid('json')
+    c.var.store.update((raw) => {
+      raw.cards.find((k) => k.id === PRODUCTIVITY_CARD)!.productivity = productivity
+    })
+    return c.body(null, 204)
   })
   .get('/sleep/analysis', zValidator('query', sleepAnalysisQuery), (c) => {
     const { days, at } = c.req.valid('query')
@@ -231,7 +303,7 @@ const api = new Hono<Env>()
     const card = config.cards.find((k) => k.id === c.req.param('cardId'))
     if (!card) return c.json({ error: 'unknown card' }, 404)
     const now = Math.floor(Date.now() / 1000)
-    return c.json(cardCalendar(config, card, listEvents(c.var.db, 0, now + 1), now))
+    return c.json(cardCalendar(config, card, listEvents(c.var.db, 0, now + 1), now, denominators(c.var.db, card.id)))
   })
   .get('/cards/:cardId/events', zValidator('query', rangeQuery), (c) => {
     const config = c.var.store.read()
@@ -289,6 +361,7 @@ const api = new Hono<Env>()
     const { [cardId]: pinned, ...pins } = config.layout.pins
     const moved = c.var.db.transaction(() => {
       const changes = c.var.db.prepare('UPDATE events SET card_id = ? WHERE card_id = ?').run(PURE_CARD, cardId).changes
+      if (cardId === PRODUCTIVITY_CARD) forgetDenominators(c.var.db, cardId)
       c.var.store.update((raw) => {
         raw.cards = raw.cards.filter((k) => k.id !== cardId)
         if (pinned) raw.layout = { ...config.layout, pins }
@@ -314,6 +387,7 @@ const api = new Hono<Env>()
       tags: { groups: tags.groups.map((g) => ({ name: g.name, color: g.color, tags: g.tags.map((t) => t.label) })), ungrouped: tags.ungrouped },
       events: listEvents(c.var.db, 0, now + 1).filter((e) => e.tags.includes(root)),
       now,
+      productivity: card.id === PRODUCTIVITY_CARD ? settingsOf(card) : null,
     })
   })
   .put('/cards/:cardId/rules', zValidator('json', rulesSchema), (c) => {

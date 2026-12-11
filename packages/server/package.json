@@ -9,6 +9,7 @@
     "./dashboard": "./src/dashboard.ts",
     "./events": "./src/events.ts",
     "./facts": "./src/facts.ts",
+    "./productivity": "./src/productivity.ts",
     "./pure": "./src/pure.ts",
     "./review": "./src/review.ts",
     "./rules": "./src/rules.ts",

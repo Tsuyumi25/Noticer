@@ -52,6 +52,7 @@ export function importRecords(db: DB, records: BackupRecord[]): number {
       DELETE FROM checkin_tags;
       DELETE FROM events;
       DELETE FROM cards;
+      DELETE FROM day_denominators;
       DELETE FROM settings;
       DELETE FROM unit_dict;
       DELETE FROM tags_dict;

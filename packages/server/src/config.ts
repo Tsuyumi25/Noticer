@@ -77,6 +77,17 @@ const choiceInputSchema = z.object({
 
 const factInputSchema = choiceInputSchema
 
+/** The productivity card's own settings: where a day starts, the cells a day holds unless that day says otherwise, and the percentages its colour turns at. */
+export const productivitySchema = z
+  .object({
+    dayCut: z.enum(['midnight', 'wake']),
+    denom: z.number().int().min(1).max(999),
+    green: z.number().int().min(0).max(999),
+    purple: z.number().int().min(0).max(999),
+    bar: z.boolean(),
+  })
+  .refine((p) => p.green <= p.purple, { message: 'green must not be above purple' })
+
 /** A card is a quick note with one tag locked in: `root` always goes on its records and brings that tag's list; `defaultTags` start picked and can be taken off. */
 const cardSchema = z.object({
   id: z.string(),
@@ -88,6 +99,7 @@ const cardSchema = z.object({
   rules: rulesSchema,
   /** Keys into factInputs, in the order the sheet shows them. */
   facts: z.array(z.string()).optional(),
+  productivity: productivitySchema.optional(),
 })
 
 const tagSchema = z.object({ label: z.string().trim().min(1), emoji: z.string() })
@@ -143,9 +155,10 @@ const defaultMcp: z.infer<typeof mcpSchema> = { sql: false }
 export const appearanceSchema = z.object({
   palette: z.enum(['indigo', 'sky', 'mist', 'deep', 'green']),
   indicator: z.enum(['color', 'pill']),
+  cardLayout: z.enum(['row', 'two', 'fraction']).default('two'),
 })
 
-const defaultAppearance: z.infer<typeof appearanceSchema> = { palette: 'indigo', indicator: 'color' }
+const defaultAppearance: z.infer<typeof appearanceSchema> = { palette: 'indigo', indicator: 'color', cardLayout: 'two' }
 
 export const configSchema = z
   .object({
@@ -196,6 +209,7 @@ export type Layout = z.infer<typeof layoutSchema>
 export type StripStyle = z.infer<typeof stripSchema>
 export type McpSettings = z.infer<typeof mcpSchema>
 export type Appearance = z.infer<typeof appearanceSchema>
+export type Productivity = z.infer<typeof productivitySchema>
 
 export const emptyConfig: Config = {
   cards: [],

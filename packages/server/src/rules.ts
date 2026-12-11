@@ -3,8 +3,8 @@ import type { EventRecord } from './events.ts'
 import { valuesIn } from './values.ts'
 
 export type CardStatus = RuleStatus | 'unknown'
-/** `good-carry`: a day without events that is still fine; `logged`: a value with nothing to judge it by. */
-export type DailyState = RuleStatus | 'good-carry' | 'logged' | 'none'
+/** `good-carry`: a day without events that is still fine; `logged`: a value with nothing to judge it by; `blue` and `purple`: the productivity card's colours below green and above purple. */
+export type DailyState = RuleStatus | 'good-carry' | 'logged' | 'none' | 'blue' | 'purple'
 
 export interface NowResult {
   status: CardStatus
