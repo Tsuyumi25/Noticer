@@ -102,7 +102,7 @@ export default {
   'items.more': '增加',
   'items.keypad': '鍵盤',
   'items.clear': '取消「{item}」',
-  'units.choose': '「{tag}」選單位',
+  'units.choose': '「{tag}」帶什麼數字',
   'units.new': '新單位…',
   'units.none': '不帶數字',
   'units.newTitle': '新單位',

@@ -11,8 +11,9 @@ import type { SheetPlugin } from './plugins.ts'
  * own number sits on the title line, a tap away from the bar, and the pencil arranges the groups.
  */
 defineProps<{ plugin: SheetPlugin }>()
-const { card, tags, setTags, isItem, itemText, ownText, hand, takeItem, clearItem, chooseUnit, holdOwn, editTags } = inject(SHEET)!
-const focus = computed(() => hand.value?.owner ?? null)
+const { card, tags, setTags, isItem, itemText, ownText, hand, unitFor, takeItem, clearItem, chooseUnit, holdOwn, editTags } = inject(SHEET)!
+/** The tag whose unit is being chosen, else the one in hand. */
+const focus = computed(() => unitFor.value ?? hand.value?.owner ?? null)
 </script>
 
 <template>

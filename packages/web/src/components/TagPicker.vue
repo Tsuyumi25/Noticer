@@ -393,7 +393,7 @@ onBeforeUnmount(() => {
             <button
               v-else
               class="chip"
-              :class="editing ? { on: defaults.includes(item.label), hid: isHidden(item.label) } : { on: selected.has(item.label) }"
+              :class="editing ? { on: defaults.includes(item.label), hid: isHidden(item.label) } : { on: selected.has(item.label), held: focus === item.label }"
               :data-tag="item.label"
               @click="onChipClick(item.label, g.name)"
               @pointerdown="pressStart(item.label, $event)"
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
           <button
             v-else
             class="chip"
-            :class="editing ? { on: defaults.includes(label), hid: isHidden(label) } : { on: selected.has(label) }"
+            :class="editing ? { on: defaults.includes(label), hid: isHidden(label) } : { on: selected.has(label), held: focus === label }"
             :data-tag="label"
             @click="onChipClick(label, UNGROUPED)"
             @pointerdown="pressStart(label, $event)"
@@ -584,6 +584,12 @@ onBeforeUnmount(() => {
   border-color: var(--color-brand);
   background: var(--color-brand);
   color: var(--color-white);
+}
+/* The tag whose unit is being chosen; a ring outside the border, so the chip keeps its size. */
+.chip.held {
+  box-shadow:
+    0 0 0 2px var(--color-white),
+    0 0 0 4px var(--color-indigo-800);
 }
 .chip.hid {
   border-style: dashed;

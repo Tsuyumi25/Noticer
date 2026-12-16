@@ -21,6 +21,7 @@ import { SHEET, type Hand } from './sheet/context.ts'
 import NumberBar from './sheet/NumberBar.vue'
 import PluginSettings from './sheet/PluginSettings.vue'
 import { blocksOf, sheetPlugins, type SheetPlugin } from './sheet/plugins.ts'
+import UnitChooser from './sheet/UnitChooser.vue'
 import UnitEditor from './sheet/UnitEditor.vue'
 import type { UnitDraft } from './sheet/unitForm.ts'
 import ProductivityMeter from './ProductivityMeter.vue'
@@ -135,7 +136,7 @@ const dirty = computed(() => ready.value && state() !== initial)
 
 /** Whose number the bar holds; null while it is down. */
 const hand = ref<Hand | null>(null)
-const ownHand = () => (ownItem.value ? { owner: null, choosing: false } : null)
+const ownHand = () => (ownItem.value ? { owner: null } : null)
 
 // Once the card's tags, numbers and questions are in, the record starts: a new one with the card's own number and each
 // preselected item at what they last carried. Later the settings may change under it; a number whose owner no longer
@@ -187,7 +188,7 @@ function setNumber(owner: string | null, value: number | null) {
 }
 
 function takeItem(tag: string) {
-  hand.value = { owner: tag, choosing: false }
+  hand.value = { owner: tag }
   if ((tags.value ?? []).includes(tag)) return
   tags.value = [...(tags.value ?? []), tag]
   const last = itemOf(tag)?.default ?? null
@@ -220,25 +221,24 @@ const ownText = computed(() => {
 })
 
 // ---------- choosing a tag's unit ----------
-/** What the bar held before a tag started choosing, to go back to. */
-let beforeChoosing: Hand | null = null
+const unitFor = ref<string | null>(null)
 const unitError = ref('')
 
 function chooseUnit(tag: string) {
-  if (!hand.value?.choosing) beforeChoosing = hand.value
+  unitFor.value = tag
   unitError.value = ''
-  hand.value = { owner: tag, choosing: true }
+  openEditor('units', false)
 }
 
-/** An item goes back to its number; any other tag gives the bar back to what it held before. */
-function stopChoosing() {
-  const tag = hand.value?.owner ?? null
-  hand.value = tag !== null && isItem(tag) ? { owner: tag, choosing: false } : beforeChoosing
-}
+/** Every unit with how it keeps numbers, and the one the tag being chosen for is in. */
+const unitChoice = computed(() => ({
+  units: Object.entries(config.value?.units ?? {}).map(([name, unit]) => ({ name, ...unit })),
+  current: unitFor.value === null ? null : (config.value?.tagUnits[unitFor.value]?.unit ?? null),
+}))
 
-/** Puts the tag in hand into a unit for every card from now on, or takes it out; the record keeps everything else. */
+/** Puts the tag into a unit for every card from now on, or takes it out; the record keeps everything else. */
 async function setUnit(unit: string | null) {
-  const tag = hand.value?.owner ?? rootTag.value
+  const tag = unitFor.value
   if (tag === null) return
   unitError.value = ''
   const res = await api['tag-units'][':tag'].$put({ param: { tag }, json: { unit } })
@@ -249,9 +249,10 @@ async function setUnit(unit: string | null) {
     return
   }
   await Promise.all(['cardInputs', 'config', 'rules'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
-  const owner = tag === rootTag.value ? null : tag
-  // A tag that stops carrying a number hands the bar back to what it held before.
-  hand.value = unit !== null ? { owner, choosing: false } : beforeChoosing && beforeChoosing.owner !== owner && itemOf(beforeChoosing.owner) ? beforeChoosing : ownHand()
+  askClose('done')
+  // A tag given a unit goes in hand, ready for its number; one that stops carrying a number gives the bar back.
+  if (unit !== null) hand.value = { owner: tag }
+  else if (hand.value?.owner === tag) hand.value = ownHand()
 }
 
 async function createUnit(draft: UnitDraft) {
@@ -261,23 +262,15 @@ async function createUnit(draft: UnitDraft) {
     unitError.value = res.status === 409 ? t('units.exists', { name: draft.name }) : t('units.saveFailed', { status: res.status })
     return
   }
-  askClose('done')
   await setUnit(draft.name)
 }
 
-/** The bar above the buttons: whose number it is and how it is kept, or the units a tag may go into. */
+/** The bar above the buttons: whose number it is and how it is kept. */
 const bar = computed(() => {
   const h = hand.value
-  if (!h) return null
-  const label = h.owner ?? props.card.name
-  if (h.choosing) {
-    const tag = h.owner ?? rootTag.value
-    const current = tag === null ? null : (config.value?.tagUnits[tag]?.unit ?? null)
-    return { label, item: null, value: null, choice: { units: Object.keys(config.value?.units ?? {}), current, error: unitError.value } }
-  }
-  const item = itemOf(h.owner)
+  const item = h && itemOf(h.owner)
   if (!item) return null
-  return { label, item, value: valueOf(h.owner)?.value ?? null, choice: null }
+  return { label: h.owner ?? props.card.name, item, value: valueOf(h.owner)?.value ?? null }
 })
 /** The list keeps room under its end once the bar has come up, so the bar going down again moves nothing. */
 const barRoom = ref(false)
@@ -329,7 +322,7 @@ const plugins = computed(() =>
 const blocks = computed(() => blocksOf(plugins.value))
 
 // ---------- the editor ----------
-type EditorKind = 'time' | 'tags' | 'value' | 'unit' | 'plugins'
+type EditorKind = 'time' | 'tags' | 'value' | 'units' | 'unit' | 'plugins'
 /** The editor up from the bottom: which one, how tall, and everything it may change, to put back when it is cancelled. */
 const editor = ref<{ kind: EditorKind; full: boolean; before: string } | null>(null)
 /** Set once an editor is on its way out, so a second tap while it slides away changes nothing. */
@@ -337,9 +330,13 @@ let closing = false
 const dock = ref<InstanceType<typeof EditorDock> | null>(null)
 const timeInput = ref<InstanceType<typeof TimeOffsetInput> | null>(null)
 const TITLES = { time: 'sheet.time', tags: 'sheet.tags', unit: 'units.newTitle', plugins: 'sheet.plugins' } as const
-const editorTitle = (kind: EditorKind) => (kind === 'value' ? (bar.value?.label ?? '') : t(TITLES[kind]))
-/** The way out an editor offers: the keypad and the unit bring their own, the plugin settings save as they go. */
-const editorActions = (kind: EditorKind) => (kind === 'value' || kind === 'unit' ? 'none' : kind === 'plugins' ? 'done' : 'both')
+function editorTitle(kind: EditorKind) {
+  if (kind === 'value') return bar.value?.label ?? ''
+  if (kind === 'units') return t('units.choose', { tag: unitFor.value ?? '' })
+  return t(TITLES[kind])
+}
+/** The way out an editor offers: the keypad and the units bring their own, the plugin settings save as they go. */
+const editorActions = (kind: EditorKind) => (kind === 'value' || kind === 'units' || kind === 'unit' ? 'none' : kind === 'plugins' ? 'done' : 'both')
 /** What the keypad sets: the number in hand. */
 const pad = computed(() => (editor.value?.kind === 'value' && bar.value?.item ? { owner: hand.value!.owner, item: bar.value.item } : null))
 
@@ -369,6 +366,7 @@ function askClose(kind: 'cancel' | 'done') {
 function endEditor() {
   editor.value = null
   editing.value = false
+  unitFor.value = null
 }
 function closeEditor() {
   if (editor.value?.kind === 'time') timeInput.value?.commit()
@@ -406,6 +404,7 @@ provide(SHEET, {
   itemText,
   ownText,
   hand,
+  unitFor,
   takeItem,
   clearItem,
   chooseUnit,
@@ -558,13 +557,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 :label="bar.label"
                 :item="bar.item"
                 :value="bar.value"
-                :choice="bar.choice"
                 @set="setNumber(hand!.owner, $event)"
                 @keypad="openEditor('value', false)"
-                @unit="chooseUnit(hand!.owner ?? rootTag!)"
-                @choose="setUnit"
-                @create="unitError = ''; openEditor('unit', false)"
-                @back="stopChoosing"
               />
             </Transition>
             <footer class="relative border-t border-zinc-200 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
@@ -631,6 +625,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
                 <span class="text-xs text-zinc-500">{{ pad.item.unit }}</span>
               </template>
             </ValuePad>
+            <UnitChooser
+              v-else-if="editor.kind === 'units'"
+              :units="unitChoice.units"
+              :current="unitChoice.current"
+              :error="unitError"
+              @choose="setUnit"
+              @create="unitError = ''; openEditor('unit', false)"
+              @cancel="askClose('cancel')"
+            />
             <UnitEditor v-else-if="editor.kind === 'unit'" :error="unitError" @save="createUnit" @cancel="askClose('cancel')" />
             <PluginSettings v-else-if="editor.kind === 'plugins'" :card-id="card.id" />
           </EditorDock>

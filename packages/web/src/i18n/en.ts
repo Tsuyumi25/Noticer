@@ -103,7 +103,7 @@ export default {
   'items.more': 'More',
   'items.keypad': 'Keypad',
   'items.clear': 'Take off “{item}”',
-  'units.choose': 'Unit for “{tag}”',
+  'units.choose': 'What number does “{tag}” carry?',
   'units.new': 'New unit…',
   'units.none': 'No number',
   'units.newTitle': 'New unit',

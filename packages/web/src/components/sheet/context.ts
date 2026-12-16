@@ -6,8 +6,6 @@ import type { SheetPlugin } from './plugins.ts'
 /** Whose number the bar at the foot holds: an item, or the card itself when no tag is named. */
 export interface Hand {
   owner: string | null
-  /** The tag is choosing the unit it carries its number in, in place of its number. */
-  choosing: boolean
 }
 
 /** The record being filled in, and the ways a plugin row may change it. */
@@ -27,11 +25,13 @@ export interface SheetState {
   ownText: Readonly<Ref<string | null>>
   /** Null while the bar is down. */
   hand: Readonly<Ref<Hand | null>>
+  /** The tag whose unit the list from the bottom is choosing; null while it is closed. */
+  unitFor: Readonly<Ref<string | null>>
   /** A tap on an item: picks it with its usual number if it was not yet, and puts it in hand. */
   takeItem: (tag: string) => void
   /** The cross on an item: takes it off with its number. */
   clearItem: (tag: string) => void
-  /** A long press on a tag: the bar offers it the units to carry its number in. */
+  /** A long press on a tag: the units to carry its number in rise from the bottom. */
   chooseUnit: (tag: string) => void
   /** Puts the record's own number back in hand. */
   holdOwn: () => void
