@@ -8,8 +8,10 @@ import { api } from '../api.ts'
 import AppearanceOptions from '../components/AppearanceOptions.vue'
 import CardBuilderSheet, { type CardBuilderDraft } from '../components/CardBuilderSheet.vue'
 import RulesSheet, { type RulesDraft } from '../components/RulesSheet.vue'
+import type { UnitForm } from '../components/sheet/unitForm.ts'
+import UnitSheet from '../components/UnitSheet.vue'
 import SwitchRow from '../components/rules/SwitchRow.vue'
-import { locale, LOCALES, setLocale, t, type Locale } from '../i18n/index.ts'
+import { locale, LOCALES, setLocale, t, tn, type Locale } from '../i18n/index.ts'
 import { offerUndo, useReopenable, type Discarded } from '../undo.ts'
 import { isDesktop } from '../viewport.ts'
 import { configQuery } from '../queries.ts'
@@ -48,6 +50,26 @@ function closeCard(discarded?: Discarded<RulesDraft>) {
     })
 }
 
+/** The unit whose sheet is open; empty for one still to be made. */
+const unitOpen = computed(() => (typeof route.query.unit === 'string' ? route.query.unit : null))
+const openUnit = (name: string) => router.push({ query: { unit: name } })
+/** What the open unit's sheet came back with, after its discard was undone. */
+const unitDraft = shallowRef<UnitForm>()
+watch(unitOpen, (name) => {
+  if (name === null) unitDraft.value = undefined
+})
+function closeUnit(discarded?: Discarded<UnitForm>) {
+  const name = unitOpen.value
+  unitDraft.value = undefined
+  if (window.history.state?.back) router.back()
+  else router.replace({ query: {} })
+  if (discarded && name !== null)
+    offerUndo(discarded.message, () => {
+      unitDraft.value = discarded.draft
+      openUnit(name)
+    })
+}
+
 const { data: config } = useQuery(configQuery)
 const queryClient = useQueryClient()
 const saveMcp = useMutation({
@@ -63,6 +85,15 @@ function toggleSql() {
   queryClient.setQueryData<Config>(['config'], (old) => old && { ...old, mcp: next })
   saveMcp.mutate(next)
 }
+
+/** Each unit with how it keeps numbers and how many tags are in it. */
+const units = computed(() =>
+  Object.entries(config.value?.units ?? {}).map(([name, unit]) => ({
+    name,
+    ...unit,
+    tags: Object.values(config.value?.tagUnits ?? {}).filter((carried) => carried.unit === name).length,
+  })),
+)
 </script>
 
 <template>
@@ -89,6 +120,24 @@ function toggleSql() {
           <button class="flex h-12 w-full items-center gap-2 px-4 text-indigo-600" @click="building = true">
             <Plus :size="20" />{{ t('settings.addCard') }}
           </button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="mt-6">
+      <h2 class="px-4 pb-1 text-sm text-zinc-500">{{ t('settings.units') }}</h2>
+      <ul class="divide-y divide-zinc-100 border-y border-zinc-200 bg-white">
+        <li v-for="unit in units" :key="unit.name">
+          <button class="flex min-h-12 w-full items-center gap-3 px-4 py-1.5 text-left" @click="openUnit(unit.name)">
+            <span class="min-w-0 flex-1 truncate">{{ unit.name }}</span>
+            <span class="shrink-0 text-sm text-zinc-500">
+              {{ t('units.summary', { decimals: unit.decimals, step: unit.step }) }} · {{ tn('units.tagCount', unit.tags) }}
+            </span>
+            <ChevronRight :size="20" class="shrink-0 text-zinc-400" />
+          </button>
+        </li>
+        <li>
+          <button class="flex h-12 w-full items-center gap-2 px-4 text-indigo-600" @click="openUnit('')"><Plus :size="20" />{{ t('units.add') }}</button>
         </li>
       </ul>
     </section>
@@ -121,5 +170,6 @@ function toggleSql() {
 
     <CardBuilderSheet v-if="building" :draft="buildingDraft" @close="closeBuilding" />
     <RulesSheet v-if="editing" :key="editing" :card-id="editing" :draft="rulesDraft" @close="closeCard" />
+    <UnitSheet v-if="unitOpen !== null" :key="unitOpen" :name="unitOpen" :draft="unitDraft" @close="closeUnit" />
   </main>
 </template>

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createApp } from './app.ts'
 import { AttachmentFiles } from './attachments.ts'
-import { emptyConfig, memoryStore } from './config.ts'
+import { emptyConfig, memoryStore, type RawConfig } from './config.ts'
+import { dbStore, writeDefinitions } from './configDb.ts'
 import { openDb, type DB } from './db.ts'
 import { listEvents } from './events.ts'
 import type { CardTags } from './tags.ts'
@@ -47,9 +48,11 @@ const config = {
   },
 }
 
-function setup() {
+/** `inDb` keeps the definitions in the database, as the app does, so renames reach the records too. */
+function setup({ inDb = false } = {}) {
   const db = openDb(':memory:')
-  const store = memoryStore(config)
+  if (inDb) writeDefinitions(db, config as RawConfig)
+  const store = inDb ? dbStore(db) : memoryStore(config)
   const files = new AttachmentFiles(mkdtempSync(join(tmpdir(), 'noticer-')))
   const app = createApp(db, store, files)
   const send = (method: string, path: string, body?: unknown) =>
@@ -527,6 +530,22 @@ describe('numbers and units', () => {
     expect((await create('公里', 0, 1)).status).toBe(409)
     expect((await create('杯', 0, 0.5)).status).toBe(400)
     expect(store.read().units).not.toHaveProperty('杯')
+  })
+
+  it('renames a unit everywhere, the numbers recorded in it included, and changes its step, but takes no name another unit has', async () => {
+    const { db, store, send } = setup({ inDb: true })
+    await post(send, 'practice', ['鋼琴'], [{ tag: '鋼琴', value: 20, unit: '分鐘' }], { 心情: '🙂' })
+    const judged = { ...unjudged, back: { span: 'day', measure: { kind: 'total', unit: '分鐘' }, want: { kind: 'atLeast', n: 20 } } }
+    await send('PUT', '/api/cards/practice/rules', judged)
+    const edit = (from: string, name: string, step: number) => send('PUT', `/api/units/${encodeURIComponent(from)}`, { name, unit: { decimals: 0, step } })
+    expect((await edit('分鐘', '首', 5)).status).toBe(409)
+    expect((await edit('分鐘', 'min', 10)).status).toBe(204)
+    const config = store.read()
+    expect(config.units.min).toEqual({ decimals: 0, step: 10 })
+    expect(config.units).not.toHaveProperty('分鐘')
+    expect(config.tagUnits['鋼琴']).toEqual({ unit: 'min' })
+    expect(config.cards.find((c) => c.id === 'practice')?.rules.back?.measure).toEqual({ kind: 'total', unit: 'min' })
+    expect(allEvents(db)[0]?.values).toEqual([{ tag: '鋼琴', value: 20, unit: 'min' }])
   })
 
   it('refuses a config whose card names an undefined fact or measures a unit its root does not offer', () => {

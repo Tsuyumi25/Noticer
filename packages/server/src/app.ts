@@ -491,6 +491,19 @@ const api = new Hono<Env>()
     })
     return c.body(null, 201)
   })
+  .put('/units/:name', zValidator('json', unitBody), (c) => {
+    const from = c.req.param('name')
+    const { name, unit } = c.req.valid('json')
+    const config = c.var.store.read()
+    if (!(from in config.units)) return c.json({ error: `there is no unit ${from}` }, 404)
+    if (name !== from && name in config.units) return c.json({ error: `there is a unit ${name} already` }, 409)
+    // A new name reaches every tag, rule and record that carries the unit.
+    if (name !== from) c.var.store.renameUnit(from, name)
+    c.var.store.update((raw) => {
+      raw.units = { ...(raw.units as object | undefined), [name]: unit }
+    })
+    return c.body(null, 204)
+  })
   .put('/tag-units/:tag', zValidator('json', tagUnitBody), (c) => {
     const tag = c.req.param('tag')
     const { unit } = c.req.valid('json')
