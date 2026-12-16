@@ -71,7 +71,7 @@ defineExpose({ add: () => input.value?.click() })
       </button>
     </div>
     <p v-if="failed.length" class="mt-1 text-sm text-red-600">{{ t('attach.failed', { names: failed.join('、') }) }}</p>
-    <input ref="input" type="file" multiple class="hidden" @change="pick" />
+    <input ref="input" type="file" accept="image/*,video/*" multiple class="hidden" @change="pick" />
   </div>
 </template>
 
