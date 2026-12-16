@@ -1,0 +1,176 @@
+/* The record screen's summary list: one line per input plugin, each as tall as what it holds, in rounded blocks of neighbouring plugins. */
+.sheet-list .grp {
+  margin: 10px 0;
+  padding: 2px 12px;
+  border-radius: 16px;
+  background: var(--color-zinc-100);
+}
+.sheet-list .grp:empty {
+  display: none;
+}
+.sheet-list .row {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-zinc-400) 25%, transparent);
+  text-align: left;
+}
+.sheet-list .grp > :last-child,
+.sheet-list .grp > :last-child .row {
+  border-bottom: 0;
+}
+.sheet-list .k {
+  display: flex;
+  flex: none;
+  width: 84px;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-zinc-500);
+  font-size: 14px;
+}
+.sheet-list .k.bare {
+  width: auto;
+}
+.sheet-list .ico {
+  flex: none;
+  color: var(--color-zinc-400);
+}
+.sheet-list .v {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 15.5px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.sheet-list .v.alt {
+  color: var(--color-amber-700);
+  font-weight: 600;
+}
+.sheet-list .chev {
+  flex: none;
+  color: var(--color-zinc-300);
+}
+.sheet-list .chev.add {
+  color: var(--color-brand);
+}
+
+/* A plugin that draws more than one line: the lines it holds share one border. */
+.sheet-list .plug {
+  border-bottom: 1px solid color-mix(in oklab, var(--color-zinc-400) 25%, transparent);
+}
+.sheet-list .plug .row {
+  border-bottom: 0;
+}
+.sheet-list .row.zoned {
+  gap: 0;
+  align-items: stretch;
+  padding: 0;
+}
+.sheet-list .zone {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px;
+  text-align: left;
+}
+.sheet-list .zone.name {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-list .zone.amt {
+  flex: none;
+  min-width: 92px;
+  max-width: 170px;
+  min-height: 44px;
+  align-self: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-left: 8px;
+  padding: 0 8px 0 12px;
+  border-radius: 12px;
+  background: var(--color-white);
+  color: var(--color-indigo-800);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-list .zone.amt.empty {
+  border: 2px dashed var(--color-zinc-300);
+  background: none;
+  color: var(--color-zinc-400);
+  font-weight: 500;
+}
+/* A single-choice question takes its whole line: its name as a small heading, the options splitting the width below. */
+.sheet-list .question {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+.sheet-list .qhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-zinc-500);
+  font-size: 13px;
+}
+.sheet-list .opts {
+  display: grid;
+  flex: 1;
+  grid-auto-columns: minmax(44px, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+}
+/* Each option is its emoji with its words under it, so a face never has to be read alone. */
+.sheet-list .opt {
+  display: flex;
+  min-width: 44px;
+  min-height: 60px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--color-white);
+  color: var(--color-zinc-500);
+}
+.sheet-list .opt .oe {
+  font-size: 22px;
+  line-height: 1;
+}
+.sheet-list .opt .ol {
+  font-size: 12px;
+  line-height: 1;
+}
+.sheet-list .opt.on {
+  background: var(--color-indigo-50);
+  box-shadow: inset 0 0 0 2px var(--color-indigo-400);
+  color: var(--color-indigo-800);
+  font-weight: 600;
+}
+
+/* The note is written where it stands, with no name beside it. */
+.sheet-list .notefield {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  line-height: 1.5;
+  outline: none;
+  resize: none;
+}
+.sheet-list .notefield::placeholder {
+  color: var(--color-zinc-400);
+  font-size: 14.5px;
+}

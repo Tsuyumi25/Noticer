@@ -6,7 +6,11 @@ import { t } from '../i18n/index.ts'
 import { openViewer } from '../viewer.ts'
 import AttachmentIcon from './AttachmentIcon.vue'
 
-/** The attachments a checkin carries; files upload as soon as they are picked and join the event when it is saved. */
+/**
+ * The attachments a checkin carries; files upload as soon as they are picked and join the event when it is saved.
+ * `addTile`: the field draws its own add tile; without it, whoever holds the field adds through `add()`.
+ */
+defineProps<{ addTile?: boolean }>()
 const model = defineModel<Attachment[]>({ required: true })
 const busy = defineModel<boolean>('busy', { default: false })
 
@@ -34,10 +38,12 @@ async function pick() {
 function remove(id: string) {
   model.value = model.value.filter((a) => a.id !== id)
 }
+
+defineExpose({ add: () => input.value?.click() })
 </script>
 
 <template>
-  <div class="mt-3">
+  <div>
     <div class="flex flex-wrap gap-2">
       <div v-for="(a, i) in model" :key="a.id" class="tile">
         <button class="size-full" :aria-label="a.name" @click="openViewer(model, i)">
@@ -56,7 +62,11 @@ function remove(id: string) {
       <div v-for="p in pending" :key="p.key" class="tile flex items-center justify-center rounded-xl bg-zinc-100 text-zinc-400" :aria-label="p.name">
         <LoaderCircle :size="22" class="animate-spin" />
       </div>
-      <button class="tile flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-zinc-300 text-sm text-zinc-500" @click="input?.click()">
+      <button
+        v-if="addTile"
+        class="tile flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-zinc-300 text-sm text-zinc-500"
+        @click="input?.click()"
+      >
         <Paperclip :size="20" />{{ t('attach.add') }}
       </button>
     </div>

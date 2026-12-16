@@ -490,6 +490,12 @@ onBeforeUnmount(() => {
   margin-top: 12px;
   background: var(--color-white);
 }
+/* Lying open on the record screen's grey block rather than in its own sheet. */
+.picker.flat .group {
+  margin-top: 4px;
+  margin-bottom: 10px;
+  background: none;
+}
 .group.moving {
   z-index: 1;
   border-radius: 10px;

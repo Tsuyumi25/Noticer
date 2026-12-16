@@ -88,6 +88,28 @@ export const productivitySchema = z
   })
   .refine((p) => p.green <= p.purple, { message: 'green must not be above purple' })
 
+/** The input plugins a record screen draws besides the card's single-choice questions, which take the id `choice:<key>`. */
+export const SHEET_PLUGINS = ['time', 'tags', 'attachments', 'note'] as const
+/** Time and tags are on every card; these may be switched off. */
+export const HIDEABLE_PLUGINS = ['attachments', 'note'] as const
+
+/** A question keeps its place in the order even while the card does not ask it, so switching it back on puts it back where it was. */
+const pluginId = z
+  .string()
+  .refine((id) => (SHEET_PLUGINS as readonly string[]).includes(id) || /^choice:.+$/.test(id), { message: 'unknown input plugin' })
+
+/** How one card arranges its record screen: the order it draws its plugins in, and the ones it leaves out. */
+export const sheetSchema = z.object({
+  order: z
+    .array(pluginId)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'a plugin can only be placed once' })
+    .optional(),
+  hidden: z
+    .array(z.enum(HIDEABLE_PLUGINS))
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'a plugin can only be hidden once' })
+    .optional(),
+})
+
 /** A card is a quick note with one tag locked in: `root` always goes on its records and brings that tag's list; `defaultTags` start picked and can be taken off. */
 const cardSchema = z.object({
   id: z.string(),
@@ -97,9 +119,11 @@ const cardSchema = z.object({
   hiddenTags: z.array(z.string()).optional(),
   emoji: z.string(),
   rules: rulesSchema,
-  /** Keys into factInputs, in the order the sheet shows them. */
+  /** Keys into factInputs: the questions the card asks. */
   facts: z.array(z.string()).optional(),
   productivity: productivitySchema.optional(),
+  /** How this card's record screen is arranged; the default order when it says nothing. */
+  sheet: sheetSchema.optional(),
 })
 
 const tagSchema = z.object({ label: z.string().trim().min(1), emoji: z.string() })

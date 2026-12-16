@@ -557,3 +557,31 @@ describe('appearance', () => {
     expect(store.read().appearance).toEqual(saved)
   })
 })
+
+describe('the record screen of one card', () => {
+  it('keeps the order it is given, the plugins it leaves out, and the questions it asks', async () => {
+    const { store, send } = setup()
+    const sheet = { order: ['tags', 'choice:心情', 'time', 'note'], hidden: ['attachments' as const] }
+    expect((await send('PUT', '/api/cards/practice/sheet', { sheet, facts: ['心情'] })).status).toBe(204)
+    expect(store.read().cards.find((k) => k.id === 'practice')).toMatchObject({ sheet, facts: ['心情'] })
+    expect((await send('PUT', '/api/cards/practice/sheet', { sheet: {}, facts: [] })).status).toBe(204)
+    expect(store.read().cards.find((k) => k.id === 'practice')).toMatchObject({ sheet: {}, facts: [] })
+  })
+
+  it('refuses an unknown plugin, a plugin placed twice, hiding the time or the tags, an unknown question, and an unknown card', async () => {
+    const { store, send } = setup()
+    const saved = { order: ['time', 'tags'], hidden: ['note' as const] }
+    await send('PUT', '/api/cards/practice/sheet', { sheet: saved, facts: [] })
+    const refused = [
+      { sheet: { order: ['time', 'weather'] }, facts: [] },
+      { sheet: { order: ['time', 'time'] }, facts: [] },
+      { sheet: { hidden: ['time'] }, facts: [] },
+      { sheet: { hidden: ['tags'] }, facts: [] },
+      { sheet: { hidden: ['note', 'note'] }, facts: [] },
+    ]
+    for (const body of refused) expect((await send('PUT', '/api/cards/practice/sheet', body)).status).toBe(400)
+    expect((await send('PUT', '/api/cards/practice/sheet', { sheet: {}, facts: ['無此題'] })).status).toBe(422)
+    expect((await send('PUT', '/api/cards/nowhere/sheet', { sheet: {}, facts: [] })).status).toBe(404)
+    expect(store.read().cards.find((k) => k.id === 'practice')?.sheet).toEqual(saved)
+  })
+})

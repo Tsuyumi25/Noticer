@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ChevronRight, Clock, Pencil, Trash2 } from 'lucide-vue-next'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { SlidersHorizontal, Trash2 } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { api } from '../api.ts'
 import { refetchAfterEventWrite } from '../eventWrites.ts'
 import { locale, t } from '../i18n/index.ts'
@@ -9,11 +9,15 @@ import { useSheetDrag } from '../sheetDrag.ts'
 import { PAD_ROW_COMPONENTS } from '../plugins/index.ts'
 import { PRODUCTIVITY_CARD } from 'server/productivity'
 import type { Attachment } from '../attachments.ts'
+import { configQuery } from '../queries.ts'
 import { absoluteTime, relativeTime } from '../time.ts'
-import AttachmentField from './AttachmentField.vue'
+import EditorDock from './EditorDock.vue'
 import TagPicker from './TagPicker.vue'
-import TimeOffsetPopup from './TimeOffsetPopup.vue'
+import TimeOffsetInput from './TimeOffsetInput.vue'
 import ValuePad from './ValuePad.vue'
+import { SHEET } from './sheet/context.ts'
+import PluginSettings from './sheet/PluginSettings.vue'
+import { blocksOf, sheetPlugins, type SheetPlugin } from './sheet/plugins.ts'
 import ProductivityMeter from './ProductivityMeter.vue'
 import VersionTabs from './VersionTabs.vue'
 import CheckinCalendar from './CheckinCalendar.vue'
@@ -70,7 +74,6 @@ function onTags(next: string[]) {
 /** When it happened, in ms; null means now. */
 const initialHappenedAt = props.event ? props.event.eventAt * 1000 : null
 const happenedAt = ref<number | null>(props.draft ? props.draft.at : initialHappenedAt)
-const timePopup = ref(false)
 const timeLabel = computed(() => {
   if (happenedAt.value === null) return t('time.now')
   const now = Date.now()
@@ -92,6 +95,12 @@ const choices = ref<Record<string, string | null> | null>(null)
 const amounts = ref<Record<string, number | null>>({})
 /** The tag whose number the keypad is setting. */
 const pad = ref<string | null>(null)
+
+type EditorKind = 'time' | 'tags' | 'value' | 'plugins'
+/** The editor up from the bottom: which one, how tall, and everything it may change, to put back when it is cancelled. */
+const editor = ref<{ kind: EditorKind; full: boolean; before: string } | null>(null)
+/** Set once an editor is on its way out, so a second tap while it slides away changes nothing. */
+let closing = false
 let initialAmounts = ''
 let initialChoices = ''
 watch(
@@ -109,7 +118,9 @@ watch(
     }
     initialAmounts = JSON.stringify(amounts.value)
     initialChoices = JSON.stringify(choices.value)
-    if (!props.event && !productive && !props.draft) pad.value = list.values.find((v) => v.auto && v.open)?.tag ?? null
+    const first = list.values.find((v) => v.auto && v.open)?.tag
+    // The number that opens a record comes up at once when its usual amount is not to be trusted.
+    if (!props.event && !productive && !props.draft && first) openValue(first)
     if (!props.event && productive) {
       for (const v of list.values) if (v.auto) amounts.value[v.tag] = null
       initialAmounts = JSON.stringify(amounts.value)
@@ -161,22 +172,17 @@ watch(tags, (next, prev) => {
 function setAmount(tag: string, value: number | null) {
   amounts.value[tag] = value
   if (!specOf.value.get(tag)?.auto && !(tags.value ?? []).includes(tag)) tags.value = [...(tags.value ?? []), tag]
-  pad.value = null
 }
 function dropAmount(tag: string) {
   if (specOf.value.get(tag)?.auto) amounts.value[tag] = null
   else tags.value = (tags.value ?? []).filter((t) => t !== tag)
-  pad.value = null
 }
 const padValue = computed(() => (pad.value === null ? null : pad.value in amounts.value ? amounts.value[pad.value]! : (specOf.value.get(pad.value)?.default ?? null)))
-const amountText = (tag: string) => {
-  const v = amounts.value[tag]
-  return v === null || v === undefined ? '—' : v.toFixed(specOf.value.get(tag)!.decimals)
-}
 
 const missing = computed(() => (inputs.value?.choices ?? []).filter((i) => i.required && choices.value?.[i.key] == null).map((i) => i.name))
-function pick(key: string, value: string) {
-  choices.value![key] = choices.value![key] === value ? null : value
+/** A tap answers a question; another tap takes the answer back, unless the question must be answered. */
+function answer(key: string, value: string, required: boolean) {
+  choices.value![key] = choices.value![key] === value && !required ? null : value
 }
 
 const dirty = computed(
@@ -189,8 +195,101 @@ const dirty = computed(
     attachments.value.map((a) => a.id).join('\n') !== initialAttachments,
 )
 
+/** Whether the tag editor is arranging the groups rather than picking. */
 const editing = ref(false)
 const picker = ref<InstanceType<typeof TagPicker> | null>(null)
+
+// ---------- the list ----------
+const { data: config } = useQuery(configQuery)
+/** The plugins this card draws, each one line of the list, in the order its own settings put them. */
+const plugins = computed(() =>
+  sheetPlugins({ choices: inputs.value?.choices ?? [], sheet: config.value?.cards.find((c) => c.id === props.card.id)?.sheet }),
+)
+const blocks = computed(() => blocksOf(plugins.value))
+
+// ---------- the editor ----------
+const dock = ref<InstanceType<typeof EditorDock> | null>(null)
+const timeInput = ref<InstanceType<typeof TimeOffsetInput> | null>(null)
+const TITLES = { time: 'sheet.time', tags: 'sheet.tags', plugins: 'sheet.plugins' } as const
+const editorTitle = (kind: EditorKind) => (kind === 'value' ? (pad.value ?? '') : t(TITLES[kind]))
+/** The way out an editor offers: the keypad brings its own, the plugin settings save as they go. */
+const editorActions = (kind: EditorKind) => (kind === 'value' ? 'none' : kind === 'plugins' ? 'done' : 'both')
+
+function snapshot() {
+  return JSON.stringify({ at: happenedAt.value, tags: tags.value, amounts: amounts.value })
+}
+function openEditor(kind: EditorKind, full: boolean) {
+  closing = false
+  editor.value = { kind, full, before: snapshot() }
+}
+/** A plugin whose row is the editor itself never asks for one. */
+function open(plugin: SheetPlugin) {
+  if (plugin.editor !== 'inline') openEditor(plugin.id as EditorKind, plugin.editor === 'full')
+}
+function editTags() {
+  editing.value = true
+  openEditor('tags', true)
+}
+function openValue(tag: string) {
+  pad.value = tag
+  openEditor('value', false)
+}
+
+/** Every way out of an editor goes through the editor itself, so it slides away before the sheet takes it down. */
+function askClose(kind: 'cancel' | 'done') {
+  closing = true
+  if (dock.value) dock.value.close(kind)
+  else if (kind === 'cancel') cancelEditor()
+  else closeEditor()
+}
+function endEditor() {
+  editor.value = null
+  editing.value = false
+  pad.value = null
+}
+function closeEditor() {
+  if (editor.value?.kind === 'time') timeInput.value?.commit()
+  endEditor()
+}
+function cancelEditor() {
+  const before = editor.value?.before
+  endEditor()
+  if (!before) return
+  const kept = JSON.parse(before) as { at: number | null; tags: string[] | null; amounts: Record<string, number | null> }
+  happenedAt.value = kept.at
+  tags.value = kept.tags
+  amounts.value = kept.amounts
+}
+function padDone(value: number | null) {
+  if (closing) return
+  if (pad.value) setAmount(pad.value, value)
+  askClose('done')
+}
+function padRemove() {
+  if (closing) return
+  if (pad.value) dropAmount(pad.value)
+  askClose('done')
+}
+
+provide(SHEET, {
+  card: props.card,
+  happenedAt,
+  timeLabel,
+  tags,
+  setTags: onTags,
+  // The gauge card's own number is its cells, which the meter below the list sets.
+  values: computed(() => (inputs.value?.values ?? []).filter((v) => !(productive && v.auto))),
+  amounts,
+  pad,
+  openValue,
+  note,
+  attachments,
+  uploading,
+  choices,
+  answer,
+  open,
+  editTags,
+})
 
 const queryClient = useQueryClient()
 function refresh() {
@@ -239,9 +338,8 @@ const panelClass = floating ? 'w-full max-w-sm rounded-2xl bg-white p-4' : 'w-fu
 const { sheet, sheetStyle, backdrop, animated, leaving, leave, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } =
   useSheetDrag({
     onRequestClose: requestClose,
-    // While editing, a press on a tag may become a drag; it must not pull the sheet. Neither may painting cells.
-    canDrag: (e) =>
-      !deleting.value && !(editing.value && (e.target as Element).closest('[data-tag]')) && !(e.target as Element).closest('[data-cells]'),
+    // An open editor owns the screen, and painting cells is no pull on the sheet.
+    canDrag: (e) => !deleting.value && editor.value === null && !(e.target as Element).closest('[data-cells]'),
     instant: props.instant,
     centered,
     docked,
@@ -274,8 +372,7 @@ function onTransitionEnd(e: TransitionEvent) {
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
-  if (timePopup.value) timePopup.value = false
-  else if (pad.value) pad.value = null
+  if (editor.value) askClose('cancel')
   else if (deleting.value) deleting.value = false
   else requestClose()
 }
@@ -298,130 +395,105 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         @touchcancel="onTouchEnd"
         @transitionend="onTransitionEnd"
       >
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div class="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <div v-if="!floating" class="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-zinc-300" />
           <div class="flex shrink-0 items-center justify-between py-1 pr-2 pl-4">
-            <h2 class="text-lg font-semibold">
-              {{ card.emoji }} {{ card.name }}<span v-if="editing" class="text-sm font-medium text-amber-700">{{ t('sheet.editing') }}</span>
-            </h2>
-            <button v-if="editing" class="h-11 min-w-11 px-2 font-semibold text-indigo-600" @click="editing = false">{{ t('common.done') }}</button>
-            <button v-else class="flex h-11 min-w-11 items-center gap-1 px-2 text-zinc-400" @click="editing = true">
-              <Pencil :size="16" />{{ t('sheet.edit') }}
+            <h2 class="text-lg font-semibold">{{ card.emoji }} {{ card.name }}</h2>
+            <button class="flex h-11 w-11 items-center justify-center text-zinc-400" :aria-label="t('sheet.plugins')" @click="openEditor('plugins', false)">
+              <SlidersHorizontal :size="18" />
             </button>
           </div>
           <VersionTabs v-if="versions" :pick="versions" @pick="emit('version', $event)" />
-          <div v-if="!gone" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
-            <button
-              class="mb-1 flex min-h-12 w-full items-center justify-between rounded-xl border border-zinc-200 px-3"
-              @click="timePopup = true"
-            >
-              <span class="flex shrink-0 items-center gap-2 whitespace-nowrap"><Clock :size="18" class="text-zinc-400" />{{ t('sheet.time') }}</span>
-              <span class="flex min-w-0 items-center gap-1 pl-2 text-right" :class="happenedAt === null ? 'text-zinc-500' : 'font-semibold text-amber-700'">
-                {{ timeLabel }}<ChevronRight :size="18" class="text-zinc-400" />
-              </span>
-            </button>
-            <div v-if="autoValues.length && !productive" class="mt-3 flex flex-wrap gap-2">
-              <span v-for="v in autoValues" :key="v.tag" class="vchip" :class="{ active: pad === v.tag }">
-                <span class="vname">{{ v.tag }}</span>
-                <button class="vamount" @click="pad = v.tag">{{ amountText(v.tag) }}<small>{{ v.unit }}</small></button>
-              </span>
-            </div>
-            <div v-for="input in choices ? (inputs?.choices ?? []) : []" :key="input.key" class="mt-3 mb-1">
-              <p class="mb-1.5 text-sm text-zinc-500">
-                {{ input.name }}<span v-if="!input.required"> · {{ t('fact.optional') }}</span>
-              </p>
-              <div class="grid gap-1.5" :style="{ gridTemplateColumns: `repeat(${input.options.length}, 1fr)` }">
-                <button
-                  v-for="o in input.options"
-                  :key="o.value"
-                  class="choice"
-                  :class="{ on: choices?.[input.key] === o.value }"
-                  @click="pick(input.key, o.value)"
-                >
-                  <span class="text-[26px] leading-none">{{ o.value }}</span>
-                  <span class="text-xs">{{ o.label }}</span>
-                </button>
-              </div>
-            </div>
-            <TagPicker
-              ref="picker"
-              :card-id="card.id"
-              :editing="editing"
-              :model-value="tags"
-              :values="inputs?.values ?? []"
-              :amounts="amounts"
-              :active-value="pad"
-              @update:model-value="onTags"
-              @value="pad = $event"
+          <div v-if="!gone" class="sheet-list min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3">
+            <section v-for="block in blocks" :key="block[0]!.id" class="grp">
+              <component :is="plugin.row" v-for="plugin in block" :key="plugin.id" :plugin="plugin" />
+            </section>
+            <ProductivityMeter
+              v-if="productive && day"
+              :day="day"
+              :model-value="pickedCells"
+              :tags="tags ?? []"
+              @update:model-value="pickCells"
+              @denom="setDenom.mutate"
             />
-            <textarea
-              v-model="note"
-              rows="4"
-              :placeholder="t('sheet.notePlaceholder')"
-              class="mt-4 w-full resize-none rounded-xl border border-zinc-200 p-3 text-base outline-none focus:border-indigo-400"
-            />
-            <ProductivityMeter v-if="productive && day" :day="day" :model-value="pickedCells" :tags="tags ?? []" @update:model-value="pickCells" @denom="setDenom.mutate" />
-            <AttachmentField v-model="attachments" v-model:busy="uploading" />
           </div>
-          <ValuePad
-            v-if="pad && specOf.get(pad)"
-            :key="pad"
-            :label="pad"
-            :unit="specOf.get(pad)!.unit"
-            :decimals="specOf.get(pad)!.decimals"
-            :value="padValue"
-            :candidates="specOf.get(pad)!.candidates"
-            :fallback="specOf.get(pad)!.default"
-            :row="specOf.get(pad)!.pad ? PAD_ROW_COMPONENTS[specOf.get(pad)!.pad!] : undefined"
-            skippable
-            removable
-            @done="setAmount(pad!, $event)"
-            @remove="dropAmount(pad!)"
-            @cancel="pad = null"
-          >
-            <template #aside>
-              <span class="text-xs text-zinc-500">{{ specOf.get(pad)!.unit }}</span>
-            </template>
-          </ValuePad>
-          <footer v-else class="shrink-0 border-t border-zinc-200 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            <div v-if="editing" class="grid grid-cols-2 gap-3">
-              <button class="h-12 rounded-xl bg-zinc-100 font-semibold" @click="picker?.addGroup()">{{ t('sheet.addGroup') }}</button>
-              <button class="h-12 rounded-xl bg-indigo-600 font-semibold text-white" @click="editing = false">{{ t('common.done') }}</button>
+          <footer class="shrink-0 border-t border-zinc-200 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <p v-if="missing.length" class="mb-2 text-center text-sm text-zinc-500">
+              {{ t('sheet.missing', { names: new Intl.ListFormat(locale).format(missing) }) }}
+            </p>
+            <p v-else-if="submit.error.value" class="mb-2 text-center text-sm text-red-600">{{ submit.error.value.message }}</p>
+            <div v-if="gone" class="flex gap-3">
+              <button class="h-12 flex-1 rounded-xl bg-zinc-100 font-semibold" @click="requestClose">{{ t('common.cancel') }}</button>
+              <button class="h-12 flex-1 rounded-xl bg-red-600 font-semibold text-white" @click="deleting = true">{{ t('sheet.delete') }}</button>
             </div>
-            <template v-else>
-              <p v-if="missing.length" class="mb-2 text-center text-sm text-zinc-500">
-                {{ t('sheet.missing', { names: new Intl.ListFormat(locale).format(missing) }) }}
-              </p>
-              <p v-else-if="submit.error.value" class="mb-2 text-center text-sm text-red-600">{{ submit.error.value.message }}</p>
-              <div v-if="gone" class="flex gap-3">
-                <button class="h-12 flex-1 rounded-xl bg-zinc-100 font-semibold" @click="requestClose">{{ t('common.cancel') }}</button>
-                <button class="h-12 flex-1 rounded-xl bg-red-600 font-semibold text-white" @click="deleting = true">{{ t('sheet.delete') }}</button>
-              </div>
-              <div v-else class="flex gap-3">
-                <button
-                  v-if="event"
-                  class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600"
-                  :aria-label="t('sheet.delete')"
-                  @click="deleting = true"
-                >
-                  <Trash2 :size="20" />
-                </button>
-                <button class="h-12 flex-1 rounded-xl bg-zinc-100 font-semibold" @click="requestClose">{{ t('common.cancel') }}</button>
-                <button
-                  class="h-12 flex-1 rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-40"
-                  :disabled="choices === null || missing.length > 0 || uploading || submit.isPending.value || leaving || (productive && pickedCells === 0)"
-                  @click="submit.mutate()"
-                >
-                  {{ t(event ? 'sheet.save' : 'sheet.submit') }}
-                </button>
-              </div>
-            </template>
+            <div v-else class="flex gap-3">
+              <button
+                v-if="event"
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600"
+                :aria-label="t('sheet.delete')"
+                @click="deleting = true"
+              >
+                <Trash2 :size="20" />
+              </button>
+              <button class="h-12 flex-1 rounded-xl bg-zinc-100 font-semibold" @click="requestClose">{{ t('common.cancel') }}</button>
+              <button
+                class="h-12 flex-1 rounded-xl bg-indigo-600 font-semibold text-white disabled:opacity-40"
+                :disabled="choices === null || missing.length > 0 || uploading || submit.isPending.value || leaving || (productive && pickedCells === 0)"
+                @click="submit.mutate()"
+              >
+                {{ t(event ? 'sheet.save' : 'sheet.submit') }}
+              </button>
+            </div>
           </footer>
+
+          <EditorDock
+            v-if="editor"
+            ref="dock"
+            :key="editor.kind"
+            :title="editorTitle(editor.kind)"
+            :full="editor.full"
+            :actions="editorActions(editor.kind)"
+            @cancel="cancelEditor"
+            @done="closeEditor"
+          >
+            <TimeOffsetInput v-if="editor.kind === 'time'" ref="timeInput" v-model="happenedAt" />
+            <div v-else-if="editor.kind === 'tags'" class="px-4 pb-2">
+              <TagPicker
+                ref="picker"
+                :card-id="card.id"
+                :editing="editing"
+                :model-value="tags"
+                :values="inputs?.values ?? []"
+                :amounts="amounts"
+                @update:model-value="onTags"
+              />
+              <button class="mt-4 h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="picker?.addGroup()">{{ t('sheet.addGroup') }}</button>
+            </div>
+            <ValuePad
+              v-else-if="editor.kind === 'value' && pad && specOf.get(pad)"
+              :label="pad"
+              :unit="specOf.get(pad)!.unit"
+              :decimals="specOf.get(pad)!.decimals"
+              :value="padValue"
+              :candidates="specOf.get(pad)!.candidates"
+              :fallback="specOf.get(pad)!.default"
+              :row="specOf.get(pad)!.pad ? PAD_ROW_COMPONENTS[specOf.get(pad)!.pad!] : undefined"
+              skippable
+              removable
+              @done="padDone"
+              @remove="padRemove"
+              @cancel="askClose('cancel')"
+            >
+              <template #aside>
+                <span class="text-xs text-zinc-500">{{ specOf.get(pad)!.unit }}</span>
+              </template>
+            </ValuePad>
+            <PluginSettings v-else-if="editor.kind === 'plugins'" :card-id="card.id" />
+          </EditorDock>
         </div>
         <CheckinCalendar v-if="centered" :key="card.id" :card-id="card.id" :at="happenedAt" />
       </section>
 
-      <TimeOffsetPopup v-if="timePopup" v-model="happenedAt" @close="timePopup = false" />
       <div v-if="deleting" :class="overlayClass" @click.self="deleting = false">
         <div role="alertdialog" :aria-label="t('sheet.deleteTitle')" :class="panelClass">
           <p class="mb-4 text-center font-semibold">{{ t('sheet.deleteTitle') }}</p>
@@ -440,61 +512,4 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
   </Teleport>
 </template>
 
-<style scoped>
-.choice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 64px;
-  border: 1px solid var(--color-gray-200);
-  border-radius: 12px;
-  color: var(--color-gray-500);
-}
-.choice.on {
-  border-color: var(--color-indigo-400);
-  background: var(--color-indigo-50);
-  color: var(--color-indigo-800);
-  font-weight: 600;
-}
-.vchip {
-  display: inline-flex;
-  align-items: stretch;
-  border: 2px solid var(--color-brand);
-  border-radius: 12px;
-  background: var(--color-brand);
-  color: var(--color-white);
-  font-size: 0.9rem;
-  font-weight: 500;
-  overflow: hidden;
-}
-.vchip .vname {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 10px 8px 12px;
-}
-.vchip .vamount {
-  position: relative;
-  min-width: 44px;
-  padding: 8px 10px;
-  border-left: 1px solid rgb(255 255 255 / 0.35);
-  background: var(--color-brand-strong);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.vchip .vamount small {
-  margin-left: 2px;
-  font-weight: 500;
-  opacity: 0.8;
-}
-.vchip .vamount::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
-}
-.vchip.active {
-  outline: 2px solid var(--color-indigo-900);
-  outline-offset: 1px;
-}
-</style>
+<style src="./sheet/rows.css"></style>

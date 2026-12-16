@@ -240,7 +240,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               :placeholder="t('sheet.notePlaceholder')"
               class="mt-4 w-full resize-none rounded-xl border border-zinc-200 p-3 text-base outline-none focus:border-indigo-400"
             />
-            <AttachmentField v-model="attachments" v-model:busy="uploading" />
+            <AttachmentField v-model="attachments" v-model:busy="uploading" add-tile class="mt-3" />
           </div>
           <footer class="shrink-0 border-t border-zinc-200 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             <p v-if="submit.error.value" class="mb-2 text-center text-sm text-red-600">{{ submit.error.value.message }}</p>

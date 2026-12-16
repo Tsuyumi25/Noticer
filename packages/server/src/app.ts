@@ -11,6 +11,7 @@ import {
   productivitySchema,
   rootUnits,
   rulesSchema,
+  sheetSchema,
   stripSchema,
   tagGroupsSchema,
   valueSpecSchema,
@@ -120,6 +121,8 @@ const newCardBody = z.object({
 const cardIdentityBody = z.object({ name: z.string().trim().min(1), emoji: z.string().trim().min(1) })
 
 const tagSettingsBody = z.object({ hiddenTags: z.array(z.string()), defaultTags: z.array(z.string()) })
+/** How a card arranges its record screen, with the questions it asks on it. */
+const sheetBody = z.object({ sheet: sheetSchema, facts: z.array(z.string()) })
 
 const tagNoteBody = z.object({ note: z.string() })
 
@@ -413,6 +416,20 @@ const api = new Hono<Env>()
       const card = raw.cards.find((k) => k.id === cardId)!
       card.hiddenTags = hiddenTags
       card.defaultTags = defaultTags
+    })
+    return c.body(null, 204)
+  })
+  .put('/cards/:cardId/sheet', zValidator('json', sheetBody), (c) => {
+    const cardId = c.req.param('cardId')
+    const { sheet, facts } = c.req.valid('json')
+    const config = c.var.store.read()
+    if (!config.cards.some((k) => k.id === cardId)) return c.json({ error: 'unknown card' }, 404)
+    const unknown = facts.find((key) => !(key in config.factInputs))
+    if (unknown !== undefined) return c.json({ error: `unknown question ${unknown}` }, 422)
+    c.var.store.update((raw) => {
+      const card = raw.cards.find((k) => k.id === cardId)!
+      card.facts = facts
+      card.sheet = sheet
     })
     return c.body(null, 204)
   })
