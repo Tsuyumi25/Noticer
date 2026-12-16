@@ -5,10 +5,12 @@ import { ref, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppearance } from './appearance.ts'
 import { arranging } from './arranging.ts'
-import QuickNoteSheet from './components/QuickNoteSheet.vue'
+import QuickNoteSheet, { type QuickNoteDraft } from './components/QuickNoteSheet.vue'
+import UndoBar from './components/UndoBar.vue'
 import { t, type MessageKey } from './i18n/index.ts'
 import { conflictsQuery } from './queries.ts'
 import { dayKey, parseDayKey, sameTimeOn } from './time.ts'
+import { useReopenable } from './undo.ts'
 import { isDesktop } from './viewport.ts'
 
 const { data: conflicts } = useQuery(conflictsQuery)
@@ -20,7 +22,7 @@ const tabs: Tab[] = [
   { to: '/journal', icon: BookOpen, label: 'nav.journal' },
   { to: '/settings', icon: Settings, label: 'nav.settings' },
 ]
-const quickNote = ref(false)
+const { target: quickNote, draft: quickNoteDraft, close: closeQuickNote } = useReopenable<true, QuickNoteDraft>()
 
 // On a past day of the journal, a note starts at that day's version of now: what you add there fills in that day.
 const route = useRoute()
@@ -105,5 +107,6 @@ function openQuickNote() {
       </button>
     </div>
   </nav>
-  <QuickNoteSheet v-if="quickNote" :at="quickNoteAt" @close="quickNote = false" />
+  <QuickNoteSheet v-if="quickNote" :at="quickNoteAt" :draft="quickNoteDraft" @close="closeQuickNote" />
+  <UndoBar />
 </template>

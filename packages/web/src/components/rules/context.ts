@@ -33,8 +33,8 @@ const COUNTED: CountedState[] = ['good', 'warning', 'danger']
 /** Rules are plain JSON; this also copies out of reactive proxies. */
 export const cloneRules = (rules: Rules): Rules => JSON.parse(JSON.stringify(rules))
 
-function createRules(data: RulesData) {
-  const draft = ref<Rules>(cloneRules(data.rules))
+function createRules(data: RulesData, start?: Rules) {
+  const draft = ref<Rules>(cloneRules(start ?? data.rules))
   const tab = ref<Tab>('now')
   const picker = ref<Picker | null>(null)
   const saved = JSON.stringify(data.rules)
@@ -79,8 +79,8 @@ function createRules(data: RulesData) {
 export type RulesContext = ReturnType<typeof createRules>
 const KEY: InjectionKey<RulesContext> = Symbol('rules')
 
-export function provideRules(data: RulesData): RulesContext {
-  const context = createRules(data)
+export function provideRules(data: RulesData, start?: Rules): RulesContext {
+  const context = createRules(data, start)
   provide(KEY, context)
   return context
 }

@@ -5,9 +5,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { arranging } from '../arranging.ts'
 import CardBoard from '../components/CardBoard.vue'
-import CardBuilderSheet from '../components/CardBuilderSheet.vue'
-import CheckinSheet, { type SheetCard } from '../components/CheckinSheet.vue'
-import EventEditor from '../components/EventEditor.vue'
+import CardBuilderSheet, { type CardBuilderDraft } from '../components/CardBuilderSheet.vue'
+import CheckinSheet, { type CheckinDraft, type SheetCard } from '../components/CheckinSheet.vue'
+import EventEditor, { type EditorDraft } from '../components/EventEditor.vue'
 import LayoutPanel from '../components/LayoutPanel.vue'
 import RecentPanel from '../components/RecentPanel.vue'
 import ReviewSheet from '../components/ReviewSheet.vue'
@@ -17,11 +17,12 @@ import StyleSheet from '../components/StyleSheet.vue'
 import WaterCard from '../components/WaterCard.vue'
 import { t } from '../i18n/index.ts'
 import { configQuery, dashboardQuery } from '../queries.ts'
+import { useReopenable } from '../undo.ts'
 import { isDesktop } from '../viewport.ts'
 import type { ConflictEvent } from '../versions.ts'
 
-const opened = ref<SheetCard | null>(null)
-const editing = ref<ConflictEvent | null>(null)
+const { target: opened, draft: openedDraft, close: closeOpened } = useReopenable<SheetCard, CheckinDraft>()
+const { target: editing, draft: editingDraft, close: closeEditing } = useReopenable<ConflictEvent, EditorDraft>()
 
 const { data, isPending, isError } = useQuery({ ...dashboardQuery, refetchInterval: 60_000 })
 const { data: config } = useQuery(configQuery)
@@ -44,7 +45,7 @@ function closeReview() {
   else router.replace({ query: {} })
 }
 
-const building = ref(false)
+const { target: building, draft: buildingDraft, close: closeBuilding } = useReopenable<true, CardBuilderDraft>()
 const styling = ref(false)
 const styleRoom = ref(0)
 const home = ref<HTMLElement | null>(null)
@@ -118,9 +119,9 @@ function closeStyle() {
     </template>
   </main>
   </div>
-  <CheckinSheet v-if="opened" :key="opened.name" :card="opened" @close="opened = null" />
-  <EventEditor v-if="editing" :key="editing.id" :event="editing" @close="editing = null" />
-  <CardBuilderSheet v-if="building" @close="building = false" />
+  <CheckinSheet v-if="opened" :key="opened.name" :card="opened" :draft="openedDraft" @close="closeOpened" />
+  <EventEditor v-if="editing" :key="editing.id" :event="editing" :draft="editingDraft" @close="closeEditing" />
+  <CardBuilderSheet v-if="building" :draft="buildingDraft" @close="closeBuilding" />
   <StyleSheet v-if="styling" @height="styleRoom = $event" @close="closeStyle" />
   <ReviewSheet v-if="reviewing && !reviewDocked" :key="reviewing" :card-id="reviewing" :sleep="isSleep(reviewing)" @close="closeReview" />
 </template>

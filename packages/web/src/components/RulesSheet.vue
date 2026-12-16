@@ -1,18 +1,30 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { Trash2 } from 'lucide-vue-next'
-import type { Productivity } from 'server/config'
+import type { Productivity, Rules } from 'server/config'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { api } from '../api.ts'
 import { refetchAfterEventWrite } from '../eventWrites.ts'
 import { t } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
 import { isDesktop } from '../viewport.ts'
+import type { Discarded } from '../undo.ts'
 import ProductivitySettings from './ProductivitySettings.vue'
+import { cloneRules } from './rules/context.ts'
 import RulesEditor from './rules/RulesEditor.vue'
 
-const props = defineProps<{ cardId: string }>()
-const emit = defineEmits<{ close: []; deleted: [] }>()
+/** What a card's settings held when they were closed unsaved; each part only when it had changed. */
+export interface RulesDraft {
+  name: string
+  emoji: string
+  rules: Rules | null
+  settings: Productivity | null
+}
+
+/** `draft`: what the sheet reopens with after its discard was undone. */
+const props = defineProps<{ cardId: string; draft?: RulesDraft }>()
+/** `close` carries what was thrown away when it closed with changes it never saved. */
+const emit = defineEmits<{ close: [discarded?: Discarded<RulesDraft>]; deleted: [] }>()
 
 const { data, isPending, isError } = useQuery({
   queryKey: computed(() => ['rules', props.cardId]),
@@ -26,7 +38,6 @@ const { data, isPending, isError } = useQuery({
 })
 
 const editor = ref<InstanceType<typeof RulesEditor> | null>(null)
-const confirming = ref(false)
 
 const name = ref('')
 const emoji = ref('')
@@ -38,9 +49,9 @@ watch(
   (loaded) => {
     if (!loaded || filled) return
     filled = true
-    name.value = loaded.card.name
-    emoji.value = loaded.card.emoji
-    settings.value = loaded.productivity
+    name.value = props.draft?.name ?? loaded.card.name
+    emoji.value = props.draft?.emoji ?? loaded.card.emoji
+    settings.value = props.draft?.settings ?? loaded.productivity
   },
   { immediate: true },
 )
@@ -91,34 +102,40 @@ const centered = isDesktop.value
 const overlayClass = centered ? 'absolute inset-0 flex items-center justify-center bg-black/40' : 'absolute inset-0 flex items-end bg-black/40'
 const panelClass = centered ? 'w-full max-w-sm rounded-2xl bg-white p-4' : 'w-full rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]'
 
-const { sheet, sheetStyle, backdrop, animated, leaving, leave, settle, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } = useSheetDrag({
+/** What closing threw away, handed to whoever opened the sheet so it can offer it back. */
+let discarded: Discarded<RulesDraft> | undefined
+
+const { sheet, sheetStyle, backdrop, animated, leaving, leave, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } = useSheetDrag({
   onRequestClose: requestClose,
-  canDrag: () => !confirming.value && !deleting.value,
+  canDrag: () => !deleting.value,
   centered,
-  onLeft: () => emit('close'),
+  onLeft: () => emit('close', discarded),
 })
 
+/** Closing never asks: what was not saved goes along, to be taken back. */
 function requestClose() {
   if (leaving.value) return
-  if (!dirty.value) return leave()
-  settle()
-  confirming.value = true
-}
-
-function discard() {
-  confirming.value = false
+  if (dirty.value && data.value)
+    discarded = {
+      message: t('undo.settings', { card: data.value.card.name }),
+      draft: {
+        name: name.value,
+        emoji: emoji.value,
+        rules: editor.value?.dirty ? cloneRules(editor.value.draft) : null,
+        settings: retuned.value ? { ...settings.value! } : null,
+      },
+    }
   leave()
 }
 
 function onTransitionEnd(e: TransitionEvent) {
-  if (isLeaveEnd(e)) emit('close')
+  if (isLeaveEnd(e)) emit('close', discarded)
 }
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   if (editor.value?.picker) editor.value.closePicker()
   else if (deleting.value) deleting.value = false
-  else if (confirming.value) confirming.value = false
   else requestClose()
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
@@ -158,7 +175,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               </label>
             </div>
             <ProductivitySettings v-if="settings" v-model="settings" />
-            <RulesEditor v-else ref="editor" :data="data" />
+            <RulesEditor v-else ref="editor" :data="data" :draft="draft?.rules ?? undefined" />
             <div class="px-4 pt-6">
               <button class="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-white font-semibold text-red-600 ring-1 ring-zinc-200" @click="deleting = true">
                 <Trash2 :size="18" />{{ t('rules.deleteCard') }}
@@ -181,14 +198,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </footer>
       </section>
 
-      <div v-if="confirming" :class="overlayClass" @click.self="confirming = false">
-        <div role="alertdialog" :aria-label="t('sheet.discardLabel')" :class="panelClass">
-          <p class="mb-1 text-center font-semibold">{{ t('rules.discardTitle') }}</p>
-          <p class="mb-4 text-center text-sm text-zinc-500">{{ t('rules.discardBody') }}</p>
-          <button class="mb-2 h-12 w-full rounded-xl bg-red-500 font-semibold text-white" @click="discard">{{ t('sheet.discard') }}</button>
-          <button class="h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="confirming = false">{{ t('sheet.keepEditing') }}</button>
-        </div>
-      </div>
       <div v-if="deleting && data" :class="overlayClass" @click.self="deleting = false">
         <div role="alertdialog" :aria-label="t('rules.deleteCard')" :class="panelClass">
           <p class="mb-1 text-center font-semibold">{{ t('rules.deleteTitle', { name: data.card.name }) }}</p>

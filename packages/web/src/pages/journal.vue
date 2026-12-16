@@ -6,13 +6,14 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api.ts'
 import EventCard from '../components/EventCard.vue'
-import EventEditor from '../components/EventEditor.vue'
+import EventEditor, { type EditorDraft } from '../components/EventEditor.vue'
 import EventMenu from '../components/EventMenu.vue'
 import type { ConflictEvent } from '../versions.ts'
 import JournalFinder from '../components/JournalFinder.vue'
 import { usePageSwipe } from '../pageSwipe.ts'
 import { t, tn } from '../i18n/index.ts'
 import { date, dayKey, parseDayKey } from '../time.ts'
+import { offerUndo, type Discarded } from '../undo.ts'
 import { isDesktop } from '../viewport.ts'
 
 const GAP_SECONDS = 2 * 3600
@@ -72,24 +73,31 @@ const rows = computed(() =>
 
 const viewerArea = ref<HTMLElement | null>(null)
 const editing = ref<ConflictEvent | null>(null)
+/** What the open editor came back with, after its discard was undone. */
+const editingDraft = ref<EditorDraft>()
 const editingDocked = ref(false)
 const editor = ref<InstanceType<typeof EventEditor> | null>(null)
-const next = ref<ConflictEvent | null>(null)
-function openEvent(event: ConflictEvent) {
+const next = ref<{ event: ConflictEvent; draft?: EditorDraft } | null>(null)
+function openEvent(event: ConflictEvent, draft?: EditorDraft) {
   if (editing.value?.id === event.id) return
   if (editing.value && editingDocked.value && editor.value?.dirty) {
-    next.value = event
+    next.value = { event, draft }
     editor.value.requestClose()
     return
   }
   editingDocked.value = isDesktop.value
+  editingDraft.value = draft
   editing.value = event
 }
-function closeEditor() {
+/** An editor closed with changes it never saved offers to open again with them, even after another took its place. */
+function closeEditor(discarded?: Discarded<EditorDraft>) {
+  const closed = editing.value
   editing.value = null
+  editingDraft.value = undefined
+  if (closed && discarded) offerUndo(discarded.message, () => openEvent(closed, discarded.draft))
   const waiting = next.value
   next.value = null
-  if (waiting) openEvent(waiting)
+  if (waiting) openEvent(waiting.event, waiting.draft)
 }
 
 const menu = ref<{ event: EventRecord; x: number; y: number } | null>(null)
@@ -161,10 +169,10 @@ watch([flash, rows], async ([id]) => {
         <button class="fab" :aria-label="t('journal.finder')" @click="finding = true"><LayoutDashboard :size="24" /></button>
         <JournalFinder v-if="finding" :day="day" @pick="pickDay" @jump="jump" @resolve="openEvent" @close="finding = false" />
       </template>
-      <EventEditor v-if="editing && !editingDocked" :key="editing.id" :event="editing" @close="closeEditor" />
+      <EventEditor v-if="editing && !editingDocked" :key="editing.id" :event="editing" :draft="editingDraft" @close="closeEditor" />
     </main>
     <aside v-if="isDesktop" class="relative col-start-3 row-start-1 min-h-0 border-l border-zinc-200 bg-white">
-      <EventEditor v-if="editing && editingDocked" ref="editor" :key="editing.id" :event="editing" docked @close="closeEditor" />
+      <EventEditor v-if="editing && editingDocked" ref="editor" :key="editing.id" :event="editing" :draft="editingDraft" docked @close="closeEditor" />
       <p v-else class="p-8 text-center text-sm text-zinc-400">{{ t('journal.pickHint') }}</p>
     </aside>
     <EventMenu v-if="menu" :event="menu.event" :x="menu.x" :y="menu.y" @close="menu = null" @edit="openEvent(menu.event)" @deleted="onDeleted" />

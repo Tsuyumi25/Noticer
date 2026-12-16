@@ -1,4 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { dismissUndo } from './undo.ts'
 
 const DAMPING = 0.6
 /** Pixels the finger travels before the pull is judged: down pulls the sheet, sideways belongs to whatever swipes. */
@@ -20,6 +21,9 @@ interface SheetDragOptions {
 /** A full-screen sheet that slides in, follows a downward pull, and slides away when asked to leave. */
 export function useSheetDrag({ onRequestClose, canDrag, instant = false, centered = false, docked = false, peek = false, onLeft }: SheetDragOptions) {
   const sheet = ref<HTMLElement | null>(null)
+  // A sheet coming up over the screen starts something new, and would cover the undo anyway; a docked one sits beside
+  // the page and leaves it be.
+  if (!docked) dismissUndo()
   const fixed = centered || docked
   const still = instant || fixed
   /** How far the sheet is pushed below full screen, in px; 0 means full screen. */

@@ -2,14 +2,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import type { Config, McpSettings } from 'server/config'
 import { Check, ChevronRight, Plus } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api.ts'
 import AppearanceOptions from '../components/AppearanceOptions.vue'
-import CardBuilderSheet from '../components/CardBuilderSheet.vue'
-import RulesSheet from '../components/RulesSheet.vue'
+import CardBuilderSheet, { type CardBuilderDraft } from '../components/CardBuilderSheet.vue'
+import RulesSheet, { type RulesDraft } from '../components/RulesSheet.vue'
 import SwitchRow from '../components/rules/SwitchRow.vue'
 import { locale, LOCALES, setLocale, t, type Locale } from '../i18n/index.ts'
+import { offerUndo, useReopenable, type Discarded } from '../undo.ts'
 import { isDesktop } from '../viewport.ts'
 import { configQuery } from '../queries.ts'
 
@@ -28,10 +29,23 @@ const route = useRoute()
 const router = useRouter()
 const editing = computed(() => (typeof route.query.card === 'string' ? route.query.card : null))
 const openCard = (cardId: string) => router.push({ query: { card: cardId } })
-const building = ref(false)
-function closeCard() {
+const { target: building, draft: buildingDraft, close: closeBuilding } = useReopenable<true, CardBuilderDraft>()
+/** What the open card's settings came back with, after their discard was undone. */
+const rulesDraft = shallowRef<RulesDraft>()
+// Going back in history closes the card without asking it, so its draft goes then too.
+watch(editing, (id) => {
+  if (id === null) rulesDraft.value = undefined
+})
+function closeCard(discarded?: Discarded<RulesDraft>) {
+  const cardId = editing.value
+  rulesDraft.value = undefined
   if (window.history.state?.back) router.back()
   else router.replace({ query: {} })
+  if (discarded && cardId)
+    offerUndo(discarded.message, () => {
+      rulesDraft.value = discarded.draft
+      openCard(cardId)
+    })
 }
 
 const { data: config } = useQuery(configQuery)
@@ -105,7 +119,7 @@ function toggleSql() {
       </div>
     </section>
 
-    <CardBuilderSheet v-if="building" @close="building = false" />
-    <RulesSheet v-if="editing" :key="editing" :card-id="editing" @close="closeCard" />
+    <CardBuilderSheet v-if="building" :draft="buildingDraft" @close="closeBuilding" />
+    <RulesSheet v-if="editing" :key="editing" :card-id="editing" :draft="rulesDraft" @close="closeCard" />
   </main>
 </template>

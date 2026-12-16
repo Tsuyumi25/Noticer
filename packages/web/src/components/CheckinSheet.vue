@@ -19,6 +19,7 @@ import VersionTabs from './VersionTabs.vue'
 import CheckinCalendar from './CheckinCalendar.vue'
 import { isDesktop } from '../viewport.ts'
 import { pickedDeleted, type VersionPick } from '../versions.ts'
+import type { Discarded } from '../undo.ts'
 
 export interface SheetCard {
   id: string
@@ -36,19 +37,31 @@ export interface SheetEvent {
   attachments: Attachment[]
 }
 
-const props = defineProps<{ card: SheetCard; event?: SheetEvent; versions?: VersionPick; instant?: boolean; docked?: boolean }>()
-const emit = defineEmits<{ close: []; version: [index: number] }>()
+/** What a sheet closed without saving held, to bring it back as it was. */
+export interface CheckinDraft {
+  at: number | null
+  note: string
+  attachments: Attachment[]
+  tags: string[]
+  choices: Record<string, string | null>
+  amounts: Record<string, number | null>
+}
+
+/** `draft`: what the sheet reopens with after its discard was undone. */
+const props = defineProps<{ card: SheetCard; event?: SheetEvent; draft?: CheckinDraft; versions?: VersionPick; instant?: boolean; docked?: boolean }>()
+/** `close` carries what was thrown away when it closed with changes it never saved. */
+const emit = defineEmits<{ close: [discarded?: Discarded<CheckinDraft>]; version: [index: number] }>()
 const gone = computed(() => pickedDeleted(props.versions))
 /** The productivity card picks its own tag's number on a grid of the day's cells instead of a keypad. */
 const productive = props.card.id === PRODUCTIVITY_CARD
 
 const initialNote = props.event?.note ?? ''
-const note = ref(initialNote)
+const note = ref(props.draft?.note ?? initialNote)
 const initialAttachments = (props.event?.attachments ?? []).map((a) => a.id).join('\n')
-const attachments = ref<Attachment[]>([...(props.event?.attachments ?? [])])
+const attachments = ref<Attachment[]>([...(props.draft?.attachments ?? props.event?.attachments ?? [])])
 const uploading = ref(false)
-/** Null until the picker loads this card's preselected tags. */
-const tags = ref<string[] | null>(props.event ? [...props.event.tags] : null)
+/** Null until the picker loads this card's preselected tags; a reopened sheet has its own already. */
+const tags = ref<string[] | null>(props.draft ? [...props.draft.tags] : props.event ? [...props.event.tags] : null)
 let initialTags: string | null = props.event ? [...props.event.tags].sort().join('\n') : null
 function onTags(next: string[]) {
   if (tags.value === null) initialTags = [...next].sort().join('\n')
@@ -56,7 +69,7 @@ function onTags(next: string[]) {
 }
 /** When it happened, in ms; null means now. */
 const initialHappenedAt = props.event ? props.event.eventAt * 1000 : null
-const happenedAt = ref<number | null>(initialHappenedAt)
+const happenedAt = ref<number | null>(props.draft ? props.draft.at : initialHappenedAt)
 const timePopup = ref(false)
 const timeLabel = computed(() => {
   if (happenedAt.value === null) return t('time.now')
@@ -96,10 +109,15 @@ watch(
     }
     initialAmounts = JSON.stringify(amounts.value)
     initialChoices = JSON.stringify(choices.value)
-    if (!props.event && !productive) pad.value = list.values.find((v) => v.auto && v.open)?.tag ?? null
+    if (!props.event && !productive && !props.draft) pad.value = list.values.find((v) => v.auto && v.open)?.tag ?? null
     if (!props.event && productive) {
       for (const v of list.values) if (v.auto) amounts.value[v.tag] = null
       initialAmounts = JSON.stringify(amounts.value)
+    }
+    // A reopened sheet comes back with what was thrown away, and so still differs from what it opened with.
+    if (props.draft) {
+      choices.value = { ...props.draft.choices }
+      amounts.value = { ...props.draft.amounts }
     }
   },
   { immediate: true },
@@ -208,7 +226,8 @@ const remove = useMutation({
   },
 })
 
-const confirming = ref(false)
+/** What closing threw away, handed to whoever opened the sheet so it can offer it back. */
+let discarded: Discarded<CheckinDraft> | undefined
 const deleting = ref(false)
 
 const docked = props.docked === true
@@ -217,41 +236,46 @@ const floating = centered || docked
 const overlayClass = floating ? 'absolute inset-0 flex items-center justify-center bg-black/40 p-4' : 'absolute inset-0 flex items-end bg-black/40'
 const panelClass = floating ? 'w-full max-w-sm rounded-2xl bg-white p-4' : 'w-full rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]'
 
-const { sheet, sheetStyle, backdrop, animated, leaving, leave, settle, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } =
+const { sheet, sheetStyle, backdrop, animated, leaving, leave, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } =
   useSheetDrag({
     onRequestClose: requestClose,
     // While editing, a press on a tag may become a drag; it must not pull the sheet. Neither may painting cells.
     canDrag: (e) =>
-      !confirming.value && !deleting.value && !(editing.value && (e.target as Element).closest('[data-tag]')) && !(e.target as Element).closest('[data-cells]'),
+      !deleting.value && !(editing.value && (e.target as Element).closest('[data-tag]')) && !(e.target as Element).closest('[data-cells]'),
     instant: props.instant,
     centered,
     docked,
-    onLeft: () => emit('close'),
+    onLeft: () => emit('close', discarded),
   })
 
+/** Closing never asks: what was not saved goes along, to be taken back. */
 function requestClose() {
   if (leaving.value) return
-  if (!dirty.value) return leave()
-  settle()
-  confirming.value = true
+  if (dirty.value)
+    discarded = {
+      message: t(props.event ? 'undo.recordEdit' : 'undo.record', { card: props.card.name }),
+      draft: {
+        at: happenedAt.value,
+        note: note.value,
+        attachments: attachments.value,
+        tags: tags.value ?? [],
+        choices: { ...choices.value },
+        amounts: { ...amounts.value },
+      },
+    }
+  leave()
 }
 
 defineExpose({ dirty, requestClose })
 
-function discard() {
-  confirming.value = false
-  leave()
-}
-
 function onTransitionEnd(e: TransitionEvent) {
-  if (isLeaveEnd(e)) emit('close')
+  if (isLeaveEnd(e)) emit('close', discarded)
 }
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   if (timePopup.value) timePopup.value = false
   else if (pad.value) pad.value = null
-  else if (confirming.value) confirming.value = false
   else if (deleting.value) deleting.value = false
   else requestClose()
 }
@@ -398,18 +422,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </section>
 
       <TimeOffsetPopup v-if="timePopup" v-model="happenedAt" @close="timePopup = false" />
-      <div v-if="confirming" :class="overlayClass" @click.self="confirming = false">
-        <div
-          role="alertdialog"
-          :aria-label="t('sheet.discardLabel')"
-          :class="panelClass"
-        >
-          <p class="mb-1 text-center font-semibold">{{ t('sheet.discardTitle') }}</p>
-          <p class="mb-4 text-center text-sm text-zinc-500">{{ t('sheet.discardBody') }}</p>
-          <button class="mb-2 h-12 w-full rounded-xl bg-red-500 font-semibold text-white" @click="discard">{{ t('sheet.discard') }}</button>
-          <button class="h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="confirming = false">{{ t('sheet.keepEditing') }}</button>
-        </div>
-      </div>
       <div v-if="deleting" :class="overlayClass" @click.self="deleting = false">
         <div role="alertdialog" :aria-label="t('sheet.deleteTitle')" :class="panelClass">
           <p class="mb-4 text-center font-semibold">{{ t('sheet.deleteTitle') }}</p>

@@ -7,9 +7,23 @@ import { api } from '../api.ts'
 import { t, tn } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
 import { isDesktop } from '../viewport.ts'
+import type { Discarded } from '../undo.ts'
+
+/** What a card in the making held when it was closed, to bring it back as it was. */
+export interface CardBuilderDraft {
+  root: string
+  copyOf: string | null
+  defaults: string[]
+  /** A name or emoji typed by hand; null while it still follows the tags. */
+  name: string | null
+  emoji: string | null
+}
 
 /** A card is a quick note with one tag locked in: pick that tag, then the ones it starts with picked. */
-const emit = defineEmits<{ close: [] }>()
+/** `draft`: what it reopens with after its discard was undone. */
+const props = defineProps<{ draft?: CardBuilderDraft }>()
+/** `close` carries what was thrown away when it closed with its tag already chosen. */
+const emit = defineEmits<{ close: [discarded?: Discarded<CardBuilderDraft>] }>()
 
 const { data: cards } = useQuery({
   queryKey: ['cards'],
@@ -28,7 +42,7 @@ const { data: start } = useQuery({
   },
 })
 
-const root = ref<string | null>(null)
+const root = ref<string | null>(props.draft?.root ?? null)
 const query = ref('')
 const rootEmoji = computed(() => new Map((start.value?.roots ?? []).map((r) => [r.tag, r.emoji])))
 const usedBy = computed(() => {
@@ -58,13 +72,13 @@ const { data: list } = useQuery({
 const groups = computed(() => (list.value?.groups ?? []).filter((g) => g.tags.length > 0))
 const siblings = computed(() => (cards.value ?? []).filter((card) => card.root === root.value))
 
-const copyOf = ref<string | null>(null)
-const defaults = ref<string[]>([])
+const copyOf = ref<string | null>(props.draft?.copyOf ?? null)
+const defaults = ref<string[]>([...(props.draft?.defaults ?? [])])
 const picked = computed(() => new Set(defaults.value))
-const name = ref('')
-const nameTouched = ref(false)
-const emoji = ref('')
-const emojiTouched = ref(false)
+const name = ref(props.draft?.name ?? '')
+const nameTouched = ref(props.draft?.name != null)
+const emoji = ref(props.draft?.emoji ?? '')
+const emojiTouched = ref(props.draft?.emoji != null)
 const autoName = computed(() => defaults.value.at(-1) ?? root.value ?? '')
 const shownName = computed({
   get: () => (nameTouched.value ? name.value : autoName.value),
@@ -127,29 +141,35 @@ const addProductivity = useMutation({
   },
 })
 
-const confirming = ref(false)
+/** What closing threw away, handed to whoever opened the sheet so it can offer it back. */
+let discarded: Discarded<CardBuilderDraft> | undefined
 const centered = isDesktop.value
-const overlayClass = centered ? 'absolute inset-0 flex items-center justify-center bg-black/40' : 'absolute inset-0 flex items-end bg-black/40'
-const panelClass = centered ? 'w-full max-w-sm rounded-2xl bg-white p-4' : 'w-full rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]'
-const { sheet, sheetStyle, backdrop, animated, leaving, leave, settle, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } = useSheetDrag({
+const { sheet, sheetStyle, backdrop, animated, leaving, leave, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } = useSheetDrag({
   onRequestClose: requestClose,
-  canDrag: () => !confirming.value,
   centered,
-  onLeft: () => emit('close'),
+  onLeft: () => emit('close', discarded),
 })
+/** Closing never asks. Searching alone is nothing to keep; once a tag is chosen, the card goes along, to be taken back. */
 function requestClose() {
   if (leaving.value) return
-  if (root.value === null) return leave()
-  settle()
-  confirming.value = true
+  if (root.value !== null)
+    discarded = {
+      message: t('undo.card'),
+      draft: {
+        root: root.value,
+        copyOf: copyOf.value,
+        defaults: defaults.value,
+        name: nameTouched.value ? name.value : null,
+        emoji: emojiTouched.value ? emoji.value : null,
+      },
+    }
+  leave()
 }
 function onTransitionEnd(e: TransitionEvent) {
-  if (isLeaveEnd(e)) emit('close')
+  if (isLeaveEnd(e)) emit('close', discarded)
 }
 function onKeydown(e: KeyboardEvent) {
-  if (e.key !== 'Escape') return
-  if (confirming.value) confirming.value = false
-  else requestClose()
+  if (e.key === 'Escape') requestClose()
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
 onUnmounted(() => window.removeEventListener('keydown', onKeydown))
@@ -261,15 +281,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           </div>
         </footer>
       </section>
-
-      <div v-if="confirming" :class="overlayClass" @click.self="confirming = false">
-        <div role="alertdialog" :aria-label="t('sheet.discardLabel')" :class="panelClass">
-          <p class="mb-1 text-center font-semibold">{{ t('sheet.discardTitle') }}</p>
-          <p class="mb-4 text-center text-sm text-zinc-500">{{ t('sheet.discardBody') }}</p>
-          <button class="mb-2 h-12 w-full rounded-xl bg-red-500 font-semibold text-white" @click="confirming = false; leave()">{{ t('sheet.discard') }}</button>
-          <button class="h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="confirming = false">{{ t('sheet.keepEditing') }}</button>
-        </div>
-      </div>
     </div>
   </Teleport>
 </template>

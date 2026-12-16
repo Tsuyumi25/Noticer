@@ -10,7 +10,8 @@ import { isDesktop } from '../viewport.ts'
 import { dayKey } from '../time.ts'
 import SleepAnalysis from '../plugins/sleep/SleepAnalysis.vue'
 import DayEventsSheet from './DayEventsSheet.vue'
-import RulesSheet from './RulesSheet.vue'
+import RulesSheet, { type RulesDraft } from './RulesSheet.vue'
+import { useReopenable } from '../undo.ts'
 
 /** `sleep`: the card is half of the sleep pair, so the sheet opens on the rhythm analysis with the months beside it. */
 const props = defineProps<{ cardId: string; sleep?: boolean; docked?: boolean }>()
@@ -78,7 +79,7 @@ function show(value: CalendarDay['value']): string {
 const showDelta = (d: number) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d).toFixed(data.value?.card.decimals ?? 0)}`
 
 const selected = ref<string | null>(null)
-const editingRules = ref(false)
+const { target: editingRules, draft: rulesDraft, close: closeRules } = useReopenable<true, RulesDraft>()
 const tab = computed(() => (props.sleep ? 'analysis' : 'calendar'))
 
 // The months open at the bottom, on this month, each time the tab is shown; later refetches leave the scroll alone.
@@ -171,7 +172,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         </footer>
       </section>
 
-      <RulesSheet v-if="editingRules" :card-id="cardId" @close="editingRules = false" @deleted="leave()" />
+      <RulesSheet v-if="editingRules" :card-id="cardId" :draft="rulesDraft" @close="closeRules" @deleted="leave()" />
       <DayEventsSheet v-if="selected && data" :card-id="cardId" :card-tag="data.card.name" :date="selected" @close="selected = null" />
     </div>
   </Teleport>

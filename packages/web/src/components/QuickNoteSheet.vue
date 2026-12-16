@@ -15,22 +15,32 @@ import TimeOffsetPopup from './TimeOffsetPopup.vue'
 import VersionTabs from './VersionTabs.vue'
 import { isDesktop } from '../viewport.ts'
 import { pickedDeleted, type VersionPick } from '../versions.ts'
+import type { Discarded } from '../undo.ts'
+
+/** What a note closed without saving held, to bring it back as it was. */
+export interface QuickNoteDraft {
+  at: number | null
+  note: string
+  attachments: Attachment[]
+  tags: string[]
+}
 
 /** A record that belongs to no card: start from any card's tag, or type a new one. */
-/** `at`: when a new note starts out, if not now. */
-const props = defineProps<{ event?: SheetEvent; at?: number; versions?: VersionPick; instant?: boolean; docked?: boolean }>()
-const emit = defineEmits<{ close: []; version: [index: number] }>()
+/** `at`: when a new note starts out, if not now. `draft`: what it reopens with after its discard was undone. */
+const props = defineProps<{ event?: SheetEvent; at?: number; draft?: QuickNoteDraft; versions?: VersionPick; instant?: boolean; docked?: boolean }>()
+/** `close` carries what was thrown away when it closed with changes it never saved. */
+const emit = defineEmits<{ close: [discarded?: Discarded<QuickNoteDraft>]; version: [index: number] }>()
 const gone = computed(() => pickedDeleted(props.versions))
 
 const initialNote = props.event?.note ?? ''
 const initialTags = [...(props.event?.tags ?? [])].sort().join('\n')
 const initialHappenedAt = props.event ? props.event.eventAt * 1000 : (props.at ?? null)
-const note = ref(initialNote)
+const note = ref(props.draft?.note ?? initialNote)
 const initialAttachments = (props.event?.attachments ?? []).map((a) => a.id).join('\n')
-const attachments = ref<Attachment[]>([...(props.event?.attachments ?? [])])
+const attachments = ref<Attachment[]>([...(props.draft?.attachments ?? props.event?.attachments ?? [])])
 const uploading = ref(false)
-const tags = ref<string[]>([...(props.event?.tags ?? [])])
-const happenedAt = ref<number | null>(initialHappenedAt)
+const tags = ref<string[]>([...(props.draft?.tags ?? props.event?.tags ?? [])])
+const happenedAt = ref<number | null>(props.draft ? props.draft.at : initialHappenedAt)
 const timePopup = ref(false)
 const timeLabel = computed(() => {
   if (happenedAt.value === null) return t('time.now')
@@ -127,7 +137,8 @@ const remove = useMutation({
   },
 })
 
-const confirming = ref(false)
+/** What closing threw away, handed to whoever opened the sheet so it can offer it back. */
+let discarded: Discarded<QuickNoteDraft> | undefined
 const deleting = ref(false)
 
 const docked = props.docked === true
@@ -136,33 +147,36 @@ const floating = centered || docked
 const overlayClass = floating ? 'absolute inset-0 flex items-center justify-center bg-black/40 p-4' : 'absolute inset-0 flex items-end bg-black/40'
 const panelClass = floating ? 'w-full max-w-sm rounded-2xl bg-white p-4' : 'w-full rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]'
 
-const { sheet, sheetStyle, backdrop, animated, leaving, leave, settle, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } = useSheetDrag({
+const { sheet, sheetStyle, backdrop, animated, leaving, leave, isLeaveEnd, onTouchStart, onTouchMove, onTouchEnd } = useSheetDrag({
   onRequestClose: requestClose,
-  canDrag: () => !confirming.value && !deleting.value && adding.value === null,
+  canDrag: () => !deleting.value && adding.value === null,
   instant: props.instant,
   centered,
   docked,
-  onLeft: () => emit('close'),
+  onLeft: () => emit('close', discarded),
 })
 
+/** Closing never asks: what was not saved goes along, to be taken back. */
 function requestClose() {
   if (leaving.value) return
-  if (!dirty.value) return leave()
-  settle()
-  confirming.value = true
+  if (dirty.value)
+    discarded = {
+      message: t(props.event ? 'undo.noteEdit' : 'undo.note'),
+      draft: { at: happenedAt.value, note: note.value, attachments: attachments.value, tags: tags.value },
+    }
+  leave()
 }
 
 defineExpose({ dirty, requestClose })
 
 function onTransitionEnd(e: TransitionEvent) {
-  if (isLeaveEnd(e)) emit('close')
+  if (isLeaveEnd(e)) emit('close', discarded)
 }
 
 function onKeydown(e: KeyboardEvent) {
   if (e.key !== 'Escape') return
   if (timePopup.value) timePopup.value = false
   else if (adding.value !== null) adding.value = null
-  else if (confirming.value) confirming.value = false
   else if (deleting.value) deleting.value = false
   else requestClose()
 }
@@ -267,14 +281,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
           <button type="submit" class="mt-3 h-12 w-full rounded-xl bg-indigo-600 font-semibold text-white">{{ t('common.ok') }}</button>
           <button type="button" class="mt-2 h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="adding = null">{{ t('common.cancel') }}</button>
         </form>
-      </div>
-      <div v-if="confirming" :class="overlayClass" @click.self="confirming = false">
-        <div role="alertdialog" :aria-label="t('sheet.discardLabel')" :class="panelClass">
-          <p class="mb-1 text-center font-semibold">{{ t('sheet.discardTitle') }}</p>
-          <p class="mb-4 text-center text-sm text-zinc-500">{{ t('sheet.discardBody') }}</p>
-          <button class="mb-2 h-12 w-full rounded-xl bg-red-500 font-semibold text-white" @click="confirming = false; leave()">{{ t('sheet.discard') }}</button>
-          <button class="h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="confirming = false">{{ t('sheet.keepEditing') }}</button>
-        </div>
       </div>
       <div v-if="deleting" :class="overlayClass" @click.self="deleting = false">
         <div role="alertdialog" :aria-label="t('sheet.deleteTitle')" :class="panelClass">
