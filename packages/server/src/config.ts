@@ -139,19 +139,24 @@ export const tagGroupsSchema = z
 /** Keypad rows that replace the usual amounts for one kind of number; the web app holds their components. */
 export const PAD_ROWS = ['weight'] as const
 
-/** A number a tag carries in a root's events: what the sheet's keypad offers. */
-export const valueSpecSchema = z.object({
-  unit: z.string().trim().min(1).regex(/^[^:]+$/),
-  decimals: z.number().int().min(0).max(3),
+/** How one kind of number is kept: its decimals, and how far a step of the number bar moves it. */
+export const unitSchema = z
+  .object({
+    decimals: z.number().int().min(0).max(3),
+    step: z.number().positive(),
+  })
+  .refine((u) => Number(u.step.toFixed(u.decimals)) === u.step, { message: 'a step must fit the decimals' })
+
+/** The unit a tag carries its number in; a pinned default and a keypad row of its own came over from the old app. */
+export const tagUnitSchema = z.object({
+  unit: z.string().trim().min(1),
   default: z.number().min(0).optional(),
   pad: z.enum(PAD_ROWS).optional(),
 })
 
-/** `values`: which tags carry a number when they appear alongside this root, keyed by tag. */
 const tagRootSchema = z.object({
   emoji: z.string().optional(),
   groups: tagGroupsSchema,
-  values: z.record(z.string(), valueSpecSchema).optional(),
 })
 
 export const layoutSchema = z.object({
@@ -193,12 +198,19 @@ export const configSchema = z
     factInputs: z.record(z.string(), factInputSchema).default({}),
     /** What a tag is, in the user's words; it follows the tag under every root. */
     tagNotes: z.record(z.string(), z.string().trim().min(1)).default({}),
+    /** The kinds of numbers tags carry, by name, in the order they are listed. */
+    units: z.record(z.string().trim().min(1), unitSchema).default({}),
+    /** Which unit each tag carries its number in, the same under every card; a tag with none carries no number. */
+    tagUnits: z.record(z.string(), tagUnitSchema).default({}),
     layout: layoutSchema.default(defaultLayout),
     strip: stripSchema.default(defaultStrip),
     mcp: mcpSchema.default(defaultMcp),
     appearance: appearanceSchema.default(defaultAppearance),
   })
   .superRefine((config, ctx) => {
+    for (const [tag, { unit }] of Object.entries(config.tagUnits)) {
+      if (!(unit in config.units)) ctx.addIssue({ code: 'custom', message: `${tag} carries ${unit}, which is no unit` })
+    }
     for (const card of config.cards) {
       if (card.id === PURE_CARD) ctx.addIssue({ code: 'custom', message: `card id ${PURE_CARD} is kept for quick notes` })
       for (const key of card.facts ?? []) {
@@ -206,14 +218,26 @@ export const configSchema = z
       }
       const measure = card.rules.back?.measure
       if (measure && 'unit' in measure && !rootUnits(config, card.root).includes(measure.unit)) {
-        ctx.addIssue({ code: 'custom', message: `card ${card.id} measures ${measure.unit}, which no tag under its root carries` })
+        ctx.addIssue({ code: 'custom', message: `card ${card.id} measures ${measure.unit}, which no tag of its own carries` })
       }
     }
   })
 
-/** Units the tags under a root carry, in first-declared order. */
-export function rootUnits(config: Pick<Config, 'tagGroups'>, root: string): string[] {
-  return [...new Set(Object.values(config.tagGroups[root]?.values ?? {}).map((v) => v.unit))]
+/** The units a card's records can carry, each once: its own tag's first, then those of the tags in its groups. */
+export function rootUnits(config: Pick<Config, 'tagGroups' | 'tagUnits'>, root: string): string[] {
+  const tags = [root, ...(config.tagGroups[root]?.groups ?? []).flatMap((g) => g.tags.map((t) => t.label))]
+  return [...new Set(tags.flatMap((tag) => (config.tagUnits[tag] ? [config.tagUnits[tag].unit] : [])))]
+}
+
+/** Gives a unit another name everywhere the definitions name it. */
+export function renameUnitIn(raw: RawConfig, from: string, to: string) {
+  const units = (raw.units ?? {}) as Record<string, unknown>
+  raw.units = Object.fromEntries(Object.entries(units).map(([name, unit]) => [name === from ? to : name, unit]))
+  for (const spec of Object.values((raw.tagUnits ?? {}) as Record<string, { unit: string }>)) if (spec.unit === from) spec.unit = to
+  for (const card of raw.cards) {
+    const measure = (card.rules as { back?: { measure?: { unit?: string } } | null } | undefined)?.back?.measure
+    if (measure?.unit === from) measure.unit = to
+  }
 }
 
 export type Config = z.infer<typeof configSchema>
@@ -228,7 +252,8 @@ export type Want = z.infer<typeof wantSchema>
 export type Measure = z.infer<typeof measureSchema>
 export type CardConfig = z.infer<typeof cardSchema>
 export type FactInput = z.infer<typeof factInputSchema>
-export type ValueSpec = z.infer<typeof valueSpecSchema>
+export type Unit = z.infer<typeof unitSchema>
+export type TagUnit = z.infer<typeof tagUnitSchema>
 export type TagGroup = z.infer<typeof tagGroupsSchema>[number]
 export type RuleStatus = z.infer<typeof statusSchema>
 export type Layout = z.infer<typeof layoutSchema>
@@ -242,6 +267,8 @@ export const emptyConfig: Config = {
   tagGroups: {},
   factInputs: {},
   tagNotes: {},
+  units: {},
+  tagUnits: {},
   layout: defaultLayout,
   strip: defaultStrip,
   mcp: defaultMcp,
@@ -251,25 +278,29 @@ export const emptyConfig: Config = {
 /** The definitions as edited: card entries keep fields this app does not model yet (memo…). */
 export type RawConfig = {
   cards: Array<{ id: string } & Record<string, unknown>>
-  tagGroups?: Record<string, { emoji?: string; groups: unknown; values?: Record<string, unknown> }>
+  tagGroups?: Record<string, { emoji?: string; groups: unknown }>
 } & Record<string, unknown>
 
 export interface ConfigStore {
   read(): Config
   /** Applies an edit to the raw definitions, validates the whole, and persists it. */
   update(edit: (raw: RawConfig) => void): Config
+  /** Gives a unit another name everywhere, the numbers already recorded in it included. */
+  renameUnit(from: string, to: string): Config
 }
 
 export function memoryStore(initial: unknown): ConfigStore {
   let raw = structuredClone(initial) as RawConfig
+  const update = (edit: (raw: RawConfig) => void) => {
+    const next = structuredClone(raw)
+    edit(next)
+    const config = configSchema.parse(next)
+    raw = next
+    return config
+  }
   return {
     read: () => configSchema.parse(raw),
-    update(edit) {
-      const next = structuredClone(raw)
-      edit(next)
-      const config = configSchema.parse(next)
-      raw = next
-      return config
-    },
+    update,
+    renameUnit: (from, to) => update((next) => renameUnitIn(next, from, to)),
   }
 }

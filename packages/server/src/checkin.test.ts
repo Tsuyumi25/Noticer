@@ -21,11 +21,26 @@ const config = {
   ],
   tagGroups: {
     護膚: { emoji: '🧴', groups: [{ name: '保養項目', color: '#3b82f6', tags: [{ label: '化妝水', emoji: '🧴' }, { label: '防曬', emoji: '🌞' }] }] },
-    體重: { groups: [], values: { 體重: { unit: 'kg', decimals: 1 } } },
     練習: {
-      groups: [{ name: '樂器', color: '#3b82f6', tags: [{ label: '鋼琴', emoji: '' }, { label: '吉他', emoji: '' }] }],
-      values: { 鋼琴: { unit: '分鐘', decimals: 0 }, 吉他: { unit: '分鐘', decimals: 0 } },
+      groups: [
+        { name: '樂器', color: '#3b82f6', tags: [{ label: '鋼琴', emoji: '' }, { label: '吉他', emoji: '' }] },
+        { name: '曲目', color: '#22c55e', tags: [{ label: '練習曲', emoji: '' }] },
+        { name: '地點', color: '#f59e0b', tags: [{ label: '家裡', emoji: '' }] },
+      ],
     },
+  },
+  units: {
+    kg: { decimals: 1, step: 0.1 },
+    回: { decimals: 0, step: 1 },
+    分鐘: { decimals: 0, step: 5 },
+    首: { decimals: 0, step: 1 },
+  },
+  tagUnits: {
+    體重: { unit: 'kg' },
+    練習: { unit: '回' },
+    鋼琴: { unit: '分鐘' },
+    吉他: { unit: '分鐘' },
+    練習曲: { unit: '首' },
   },
   factInputs: {
     心情: { kind: 'choice', name: '心情', options: [{ value: '🙂', label: '不錯' }], required: true },
@@ -45,10 +60,17 @@ function setup() {
 const allEvents = (db: DB) => listEvents(db, 0, Number.MAX_SAFE_INTEGER)
 
 describe('checkin', () => {
-  it("saves the card's root plus the picked tags, once each, leaving out a default taken off", async () => {
+  it("saves the card's root beside the tags someone picked, leaving the root out of them and dropping blanks", async () => {
     const { db, send } = setup()
     await send('POST', '/api/checkin', { cardId: 'sunscreen', note: '  早上 ', tags: ['乳液', '護膚', ' '] })
-    expect(allEvents(db)[0]).toMatchObject({ cardId: 'sunscreen', tags: ['護膚', '乳液'], note: '早上', timeOffset: 0 })
+    expect(allEvents(db)[0]).toMatchObject({
+      cardId: 'sunscreen',
+      root: '護膚',
+      tags: ['護膚', '乳液'],
+      values: [],
+      note: '早上',
+      timeOffset: 0,
+    })
   })
 
   it('backdates event_at by the offset and refuses times in the future', async () => {
@@ -145,14 +167,14 @@ describe('changing a card', () => {
 describe('editing an event', () => {
   async function recorded() {
     const ctx = setup()
-    await ctx.send('POST', '/api/checkin', { cardId: 'practice', note: '早上', tags: ['鋼琴'], facts: { '鋼琴:分鐘': 20, 心情: '🙂' } })
+    await ctx.send('POST', '/api/checkin', { cardId: 'practice', note: '早上', tags: ['鋼琴'], values: [{ tag: '鋼琴', value: 20, unit: '分鐘' }], facts: { 心情: '🙂' } })
     return { ...ctx, event: allEvents(ctx.db)[0]! }
   }
 
-  it('replaces note, time, tags, values and choices, keeping the card tag', async () => {
+  it('replaces note, time, tags, numbers and choices, keeping the card tag', async () => {
     const { db, send, event } = await recorded()
     const eventAt = event.eventAt - 5 * 3600
-    const res = await send('PUT', `/api/events/${event.id}`, { note: ' ', tags: ['吉他'], eventAt, facts: { '吉他:分鐘': 15, 心情: '🙂' } })
+    const res = await send('PUT', `/api/events/${event.id}`, { note: ' ', tags: ['吉他'], values: [{ tag: '吉他', value: 15, unit: '分鐘' }], eventAt, facts: { 心情: '🙂' } })
     expect(res.status).toBe(204)
     expect(allEvents(db)).toEqual([
       expect.objectContaining({
@@ -160,40 +182,45 @@ describe('editing an event', () => {
         eventAt,
         timeOffset: -5 * 3600,
         note: null,
-        tags: ['練習', '心情', '吉他'],
-        facts: { '吉他:分鐘': 15, 心情: '🙂' },
+        root: '練習',
+        tags: ['練習', '吉他'],
+        values: [{ tag: '吉他', value: 15, unit: '分鐘' }],
+        facts: { 心情: '🙂' },
       }),
     ])
   })
 
-  it('refuses a future time, values of tags the event lacks, and unknown events, leaving the event as it was', async () => {
+  it('refuses a future time, a unit the root does not offer, a number on a tag it does not carry, and unknown events', async () => {
     const { db, send, event } = await recorded()
-    const body = { note: '', tags: ['鋼琴'], eventAt: event.eventAt, facts: { 心情: '🙂' } }
+    const body = { note: '', tags: ['鋼琴'], values: [{ tag: '鋼琴', value: 20, unit: '分鐘' }], eventAt: event.eventAt, facts: { 心情: '🙂' } }
     expect((await send('PUT', `/api/events/${event.id}`, { ...body, eventAt: event.eventAt + 3600 })).status).toBe(400)
-    expect((await send('PUT', `/api/events/${event.id}`, { ...body, facts: { '吉他:分鐘': 5, 心情: '🙂' } })).status).toBe(400)
+    expect((await send('PUT', `/api/events/${event.id}`, { ...body, values: [{ tag: '鋼琴', value: 5, unit: '公里' }] })).status).toBe(400)
+    expect((await send('PUT', `/api/events/${event.id}`, { ...body, values: [{ tag: '吉他', value: 5, unit: '分鐘' }] })).status).toBe(400)
     expect((await send('PUT', `/api/events/${event.id + 1}`, body)).status).toBe(404)
     expect(allEvents(db)).toEqual([event])
   })
 
-  it('deletes an event with its tags and values, once', async () => {
+  it('deletes an event with its tags, numbers and choices, once', async () => {
     const { db, send, event } = await recorded()
     expect((await send('DELETE', `/api/events/${event.id}`)).status).toBe(204)
     expect((await send('DELETE', `/api/events/${event.id}`)).status).toBe(404)
     expect(allEvents(db)).toEqual([])
-    expect(db.prepare('SELECT (SELECT COUNT(*) FROM checkin_tags) + (SELECT COUNT(*) FROM tag_values) AS n').get()).toEqual({ n: 0 })
+    expect(
+      db.prepare('SELECT (SELECT COUNT(*) FROM event_tags) + (SELECT COUNT(*) FROM event_values) + (SELECT COUNT(*) FROM event_facts) AS n').get(),
+    ).toEqual({ n: 0 })
   })
 })
 
 describe('events in conflict', () => {
   async function conflicted() {
     const ctx = setup()
-    await ctx.send('POST', '/api/checkin', { cardId: 'practice', note: '早上', tags: ['鋼琴'], facts: { '鋼琴:分鐘': 20, 心情: '🙂' } })
+    await ctx.send('POST', '/api/checkin', { cardId: 'practice', note: '早上', tags: ['鋼琴'], values: [{ tag: '鋼琴', value: 20, unit: '分鐘' }], facts: { 心情: '🙂' } })
     const event = allEvents(ctx.db)[0]!
     const insert = ctx.db.prepare(
-      'INSERT INTO event_versions (event_id, device, edited_at, shown, deleted, event_at, note, tags, facts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO event_versions (event_id, device, edited_at, shown, deleted, event_at, note, tags, amounts, facts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
-    insert.run(event.id, '平板', 200, 0, 1, null, null, '[]', '{}')
-    insert.run(event.id, '手機', 100, 1, 0, event.eventAt, '早上', '["練習","鋼琴"]', '{"鋼琴:分鐘":20,"心情":"🙂"}')
+    insert.run(event.id, '平板', 200, 0, 1, null, null, '[]', '[]', '{}')
+    insert.run(event.id, '手機', 100, 1, 0, event.eventAt, '早上', '["練習","鋼琴"]', '[{"tag":"鋼琴","value":20,"unit":"分鐘"}]', '{"心情":"🙂"}')
     return { ...ctx, event }
   }
   const conflicts = async (send: ReturnType<typeof setup>['send']) => (await send('GET', '/api/conflicts')).json() as Promise<{ id: number; versions: unknown[] }[]>
@@ -202,10 +229,18 @@ describe('events in conflict', () => {
     const { db, send, event } = await conflicted()
     expect((await conflicts(send)).map((e) => e.id)).toEqual([event.id])
     expect(allEvents(db)[0]!.versions).toEqual([
-      expect.objectContaining({ device: '手機', shown: true, deleted: false, note: '早上', tags: ['練習', '鋼琴'], facts: { '鋼琴:分鐘': 20, 心情: '🙂' } }),
+      expect.objectContaining({
+        device: '手機',
+        shown: true,
+        deleted: false,
+        note: '早上',
+        tags: ['練習', '鋼琴'],
+        values: [{ tag: '鋼琴', value: 20, unit: '分鐘' }],
+        facts: { 心情: '🙂' },
+      }),
       expect.objectContaining({ device: '平板', shown: false, deleted: true, eventAt: null }),
     ])
-    await send('PUT', `/api/events/${event.id}`, { note: '早上', tags: ['鋼琴'], eventAt: event.eventAt, facts: { '鋼琴:分鐘': 25, 心情: '🙂' } })
+    await send('PUT', `/api/events/${event.id}`, { note: '早上', tags: ['鋼琴'], values: [{ tag: '鋼琴', value: 25, unit: '分鐘' }], eventAt: event.eventAt, facts: { 心情: '🙂' } })
     expect(await conflicts(send)).toEqual([])
     expect(allEvents(db)[0]!.versions).toEqual([])
   })
@@ -346,11 +381,13 @@ describe('day counts', () => {
 })
 
 describe('quick notes', () => {
-  it('write only the tags picked, under the reserved id, and take no values', async () => {
+  it('write only the tags picked, under the reserved id, with no root and no values', async () => {
     const { db, send } = setup()
     expect((await send('POST', '/api/checkin', { cardId: 'pure', note: ' 試了陶藝 ', tags: [' 陶藝', '護膚', '陶藝', ''] })).status).toBe(201)
-    expect((await send('POST', '/api/checkin', { cardId: 'pure', note: '', tags: ['體重'], facts: { '體重:kg': 50 } })).status).toBe(400)
-    expect(allEvents(db)).toEqual([expect.objectContaining({ cardId: 'pure', tags: ['陶藝', '護膚'], note: '試了陶藝', facts: {} })])
+    expect((await send('POST', '/api/checkin', { cardId: 'pure', note: '', tags: ['體重'], values: [{ tag: '體重', value: 50, unit: 'kg' }] })).status).toBe(400)
+    expect(allEvents(db)).toEqual([
+      expect.objectContaining({ cardId: 'pure', root: null, tags: ['陶藝', '護膚'], values: [], note: '試了陶藝', facts: {} }),
+    ])
   })
 
   it('stay quick notes when edited, gaining no card tag', async () => {
@@ -358,7 +395,7 @@ describe('quick notes', () => {
     await send('POST', '/api/checkin', { cardId: 'pure', note: '', tags: ['陶藝'] })
     const [event] = allEvents(db)
     expect((await send('PUT', `/api/events/${event!.id}`, { note: '', tags: ['陶藝', '拉坯'], eventAt: event!.eventAt })).status).toBe(204)
-    expect(allEvents(db)[0]).toMatchObject({ cardId: 'pure', tags: ['陶藝', '拉坯'] })
+    expect(allEvents(db)[0]).toMatchObject({ cardId: 'pure', root: null, tags: ['陶藝', '拉坯'] })
   })
 
   it('offer every root to start from, and a root its pinned groups and the tags seen with it', async () => {
@@ -377,66 +414,125 @@ describe('quick notes', () => {
   })
 })
 
-describe('values', () => {
-  const post = (send: ReturnType<typeof setup>['send'], cardId: string, tags: string[], facts: Record<string, unknown>) =>
-    send('POST', '/api/checkin', { cardId, note: '', tags, facts })
+describe('numbers and units', () => {
+  const post = (
+    send: ReturnType<typeof setup>['send'],
+    cardId: string,
+    tags: string[],
+    values: unknown[] = [],
+    facts: Record<string, string> = {},
+  ) => send('POST', '/api/checkin', { cardId, note: '', tags, values, facts })
 
-  it('stores each value on its tag on the event with a unit from the dictionary, a real when the tag takes decimals, and a choice on a tag of its own without a unit', async () => {
+  it('stores the record’s own number and one for each item, with the units from the dictionary and the answers beside them', async () => {
     const { db, send } = setup()
-    await post(send, 'weight', [], { '體重:kg': 50 })
-    await post(send, 'practice', ['鋼琴', '吉他'], { '鋼琴:分鐘': 20, '吉他:分鐘': 10, 心情: '🙂' })
+    await post(send, 'weight', [], [{ value: 50.5, unit: 'kg' }])
+    await post(
+      send,
+      'practice',
+      ['鋼琴', '家裡', '吉他'],
+      [{ value: 2, unit: '回' }, { tag: '鋼琴', value: 20, unit: '分鐘' }, { tag: '吉他', value: 10, unit: '分鐘' }],
+      { 心情: '🙂' },
+    )
     expect(
       db
         .prepare(
-          `SELECT ct.checkin_id AS event, t.name AS tag, u.name AS unit, typeof(v.value) AS stored, v.value
-           FROM tag_values v JOIN checkin_tags ct ON ct.id = v.link JOIN tags_dict t ON t.id = ct.tag_id LEFT JOIN unit_dict u ON u.id = v.unit_id
-           ORDER BY v.id`,
+          `SELECT v.event_id AS event, (SELECT t.name FROM tags_dict t WHERE t.id = v.tag_id) AS tag, u.name AS unit, v.value
+           FROM event_values v JOIN unit_dict u ON u.id = v.unit_id ORDER BY v.id`,
         )
         .all(),
     ).toEqual([
-      { event: 1, tag: '體重', unit: 'kg', stored: 'real', value: 50 },
-      { event: 2, tag: '鋼琴', unit: '分鐘', stored: 'integer', value: 20 },
-      { event: 2, tag: '吉他', unit: '分鐘', stored: 'integer', value: 10 },
-      { event: 2, tag: '心情', unit: null, stored: 'text', value: '🙂' },
+      { event: 1, tag: null, unit: 'kg', value: 50.5 },
+      { event: 2, tag: null, unit: '回', value: 2 },
+      { event: 2, tag: '鋼琴', unit: '分鐘', value: 20 },
+      { event: 2, tag: '吉他', unit: '分鐘', value: 10 },
     ])
-    expect(allEvents(db)[1]?.tags).toEqual(['練習', '鋼琴', '吉他', '心情'])
+    expect(db.prepare('SELECT event_id, key, value FROM event_facts').all()).toEqual([{ event_id: 2, key: '心情', value: '🙂' }])
+    expect(allEvents(db)[1]).toMatchObject({
+      tags: ['練習', '鋼琴', '家裡', '吉他'],
+      values: [
+        { tag: null, value: 2, unit: '回' },
+        { tag: '鋼琴', value: 20, unit: '分鐘' },
+        { tag: '吉他', value: 10, unit: '分鐘' },
+      ],
+    })
   })
 
-  it('rejects extra decimals, negatives, other units, tags the event lacks, and other cards’ values', async () => {
+  it('rejects extra decimals, negatives, a unit the root does not offer, a tag it does not carry, and a second number on one owner', async () => {
     const { db, send } = setup()
-    expect((await post(send, 'weight', [], { '體重:kg': 50.25 })).status).toBe(400)
-    expect((await post(send, 'weight', [], { '體重:kg': -1 })).status).toBe(400)
-    expect((await post(send, 'practice', ['鋼琴'], { '鋼琴:首': 3, 心情: '🙂' })).status).toBe(400)
-    expect((await post(send, 'practice', [], { '鋼琴:分鐘': 20, 心情: '🙂' })).status).toBe(400)
-    expect((await post(send, 'weight', ['鋼琴'], { '鋼琴:分鐘': 20 })).status).toBe(400)
-    expect((await post(send, 'practice', ['鋼琴'], { 心情: '🙂' })).status).toBe(201)
+    expect((await post(send, 'weight', [], [{ value: 50.25, unit: 'kg' }])).status).toBe(400)
+    expect((await post(send, 'weight', [], [{ value: -1, unit: 'kg' }])).status).toBe(400)
+    expect((await post(send, 'practice', ['鋼琴'], [{ tag: '鋼琴', value: 3, unit: '公里' }], { 心情: '🙂' })).status).toBe(400)
+    expect((await post(send, 'practice', ['鋼琴'], [{ tag: '吉他', value: 5, unit: '分鐘' }], { 心情: '🙂' })).status).toBe(400)
+    expect(
+      (await post(send, 'practice', ['鋼琴'], [{ tag: '鋼琴', value: 5, unit: '分鐘' }, { tag: '鋼琴', value: 3, unit: '首' }], { 心情: '🙂' })).status,
+    ).toBe(400)
+    expect((await post(send, 'practice', ['鋼琴'], [{ value: 5, unit: '回' }, { value: 3, unit: '回' }], { 心情: '🙂' })).status).toBe(400)
+    expect((await post(send, 'practice', ['鋼琴'], [{ tag: '鋼琴', value: 5, unit: '分鐘' }], { 心情: '😡' })).status).toBe(400)
+    expect((await post(send, 'practice', ['鋼琴'], [], { 心情: '🙂' })).status).toBe(201)
     expect(allEvents(db)).toHaveLength(1)
   })
 
-  it('defaults a value that keeps changing to the latest by when it happened, offers no usual amounts, and opens the keypad', async () => {
-    const { send } = setup()
-    await post(send, 'weight', [], { '體重:kg': 50.4 })
-    for (const [i, kg] of [50.6, 50.1, 50.9, 51].entries()) {
-      await send('POST', '/api/checkin', { cardId: 'weight', note: '', tags: [], facts: { '體重:kg': kg }, timeOffset: -86400 * (i + 1) })
-    }
-    const { values } = await (await send('GET', '/api/cards/weight/inputs')).json()
-    expect(values).toEqual([expect.objectContaining({ tag: '體重', unit: 'kg', auto: true, default: 50.4, candidates: [], open: true })])
+  it('takes a number only on a tag that carries one, in that tag’s unit, and the record’s own in its card’s tag’s', async () => {
+    const { db, send } = setup()
+    expect((await post(send, 'practice', ['鋼琴'], [{ tag: '鋼琴', value: 3, unit: '首' }], { 心情: '🙂' })).status).toBe(400)
+    expect((await post(send, 'practice', ['家裡'], [{ tag: '家裡', value: 3, unit: '回' }], { 心情: '🙂' })).status).toBe(400)
+    expect((await post(send, 'practice', ['鋼琴'], [{ value: 30, unit: '分鐘' }, { tag: '鋼琴', value: 20, unit: '分鐘' }], { 心情: '🙂' })).status).toBe(400)
+    expect(allEvents(db)).toHaveLength(0)
   })
 
-  it('defaults an adding value to its most frequent one, lends a tag without history the same unit’s values, and opens no keypad for tags the card does not attach', async () => {
+  it('starts the card’s own number at the latest by when it happened, offering the ones that come back most', async () => {
     const { send } = setup()
-    for (const v of [20, 20, 10, 20]) await post(send, 'practice', ['鋼琴'], { '鋼琴:分鐘': v, 心情: '🙂' })
-    const { values } = await (await send('GET', '/api/cards/practice/inputs')).json()
-    expect(values).toEqual([
-      expect.objectContaining({ tag: '鋼琴', auto: false, default: 20, candidates: [20, 10], open: false }),
-      expect.objectContaining({ tag: '吉他', default: 20, candidates: [20, 10], open: false }),
+    await post(send, 'weight', [], [{ value: 50.4, unit: 'kg' }])
+    for (const [i, kg] of [50.6, 50.1, 50.6, 51].entries()) {
+      await send('POST', '/api/checkin', { cardId: 'weight', note: '', tags: [], values: [{ value: kg, unit: 'kg' }], timeOffset: -86400 * (i + 1) })
+    }
+    const { items } = await (await send('GET', '/api/cards/weight/inputs')).json()
+    expect(items).toEqual([{ tag: '體重', unit: 'kg', decimals: 1, step: 0.1, default: 50.4, candidates: [50.6, 50.4, 50.1, 51] }])
+  })
+
+  it('brings a tag back at its latest number, offers its usual ones, lends a never-recorded tag those of its unit, and keeps the card’s own apart', async () => {
+    const { send } = setup()
+    for (const v of [20, 20]) await post(send, 'practice', ['鋼琴'], [{ tag: '鋼琴', value: v, unit: '分鐘' }], { 心情: '🙂' })
+    await post(send, 'practice', ['鋼琴', '練習曲'], [{ value: 1, unit: '回' }, { tag: '鋼琴', value: 10, unit: '分鐘' }, { tag: '練習曲', value: 2, unit: '首' }], { 心情: '🙂' })
+    const { items } = await (await send('GET', '/api/cards/practice/inputs')).json()
+    expect(items).toEqual([
+      { tag: '練習', unit: '回', decimals: 0, step: 1, default: 1, candidates: [1] },
+      { tag: '鋼琴', unit: '分鐘', decimals: 0, step: 5, default: 10, candidates: [20, 10] },
+      { tag: '吉他', unit: '分鐘', decimals: 0, step: 5, default: null, candidates: [20, 10] },
+      { tag: '練習曲', unit: '首', decimals: 0, step: 1, default: 2, candidates: [2] },
     ])
   })
 
-  it('refuses a config whose card names an undefined fact or measures a unit no tag carries', () => {
+  it('gives a tag a number from now on or takes it away, but keeps a unit a card still measures', async () => {
+    const { db, store, send } = setup()
+    const unit = (tag: string, name: string | null) => send('PUT', `/api/tag-units/${encodeURIComponent(tag)}`, { unit: name })
+    expect((await unit('家裡', '公里')).status).toBe(404)
+    expect((await unit('家裡', '回')).status).toBe(204)
+    expect(store.read().tagUnits['家裡']).toEqual({ unit: '回' })
+    expect((await post(send, 'practice', ['家裡'], [{ tag: '家裡', value: 2, unit: '回' }], { 心情: '🙂' })).status).toBe(201)
+    const judged = { ...unjudged, back: { span: 'day', measure: { kind: 'total', unit: '首' }, want: { kind: 'atLeast', n: 1 } } }
+    expect((await send('PUT', '/api/cards/practice/rules', judged)).status).toBe(204)
+    expect((await unit('練習曲', null)).status).toBe(422)
+    expect((await unit('練習曲', '回')).status).toBe(422)
+    expect((await unit('家裡', null)).status).toBe(204)
+    expect(store.read().tagUnits).not.toHaveProperty('家裡')
+    expect(allEvents(db)[0]?.values).toEqual([{ tag: '家裡', value: 2, unit: '回' }])
+  })
+
+  it('makes a new unit once, kept at a step its decimals can show', async () => {
+    const { store, send } = setup()
+    const create = (name: string, decimals: number, step: number) => send('POST', '/api/units', { name, unit: { decimals, step } })
+    expect((await create('公里', 1, 0.5)).status).toBe(201)
+    expect(store.read().units['公里']).toEqual({ decimals: 1, step: 0.5 })
+    expect((await create('公里', 0, 1)).status).toBe(409)
+    expect((await create('杯', 0, 0.5)).status).toBe(400)
+    expect(store.read().units).not.toHaveProperty('杯')
+  })
+
+  it('refuses a config whose card names an undefined fact or measures a unit its root does not offer', () => {
     expect(() => memoryStore({ ...config, cards: [{ id: 'x', name: 'x', root: 'x', emoji: 'x', rules: unjudged, facts: ['nope'] }] }).read()).toThrow(/unknown fact nope/)
-    const measuring = { ...unjudged, back: { span: 'day', measure: { kind: 'total', unit: '首' }, want: { kind: 'atLeast', n: 1 } } }
-    expect(() => memoryStore({ ...config, cards: [{ id: 'x', name: 'x', root: '練習', emoji: 'x', rules: measuring }] }).read()).toThrow(/measures 首/)
+    const measuring = { ...unjudged, back: { span: 'day', measure: { kind: 'total', unit: '公里' }, want: { kind: 'atLeast', n: 1 } } }
+    expect(() => memoryStore({ ...config, cards: [{ id: 'x', name: 'x', root: '練習', emoji: 'x', rules: measuring }] }).read()).toThrow(/measures 公里/)
   })
 })
 
@@ -565,7 +661,7 @@ describe('the record screen of one card', () => {
     expect((await send('PUT', '/api/cards/practice/sheet', { sheet, facts: ['心情'] })).status).toBe(204)
     expect(store.read().cards.find((k) => k.id === 'practice')).toMatchObject({ sheet, facts: ['心情'] })
     expect((await send('PUT', '/api/cards/practice/sheet', { sheet: {}, facts: [] })).status).toBe(204)
-    expect(store.read().cards.find((k) => k.id === 'practice')).toMatchObject({ sheet: {}, facts: [] })
+    expect(store.read().cards.find((k) => k.id === 'practice')?.sheet).toEqual({})
   })
 
   it('refuses an unknown plugin, a plugin placed twice, hiding the time or the tags, an unknown question, and an unknown card', async () => {

@@ -13,7 +13,6 @@ import { PURE_CARD } from './pure.ts'
 import { cardCalendar } from './review.ts'
 import { analyzeSleep } from './sleep-analysis.ts'
 import { blocksOf, sleepEvents } from './sleep.ts'
-import { parseValueKey } from './values.ts'
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const
 const ENTRIES_DEFAULT = 100
@@ -47,23 +46,26 @@ const hours = (h: number | null) => (h === null ? null : Math.round(h * 10) / 10
 
 function describeEntry(config: Config, event: EventRecord) {
   const card = config.cards.find((k) => k.id === event.cardId)
-  const values: Record<string, string> = {}
   const choices: Record<string, string> = {}
   for (const [key, value] of Object.entries(event.facts)) {
-    const parsed = parseValueKey(key)
-    if (parsed && typeof value === 'number') values[parsed.tag] = `${value}${parsed.unit ? ` ${parsed.unit}` : ''}`
     const input = config.factInputs[key]
-    if (input) {
-      const label = input.options.find((o) => o.value === value)?.label
-      choices[input.name] = label ? `${value} ${label}` : String(value)
-    }
+    if (!input) continue
+    const label = input.options.find((o) => o.value === value)?.label
+    choices[input.name] = label ? `${value} ${label}` : value
+  }
+  const values: Record<string, string> = {}
+  let own: string | undefined
+  for (const v of event.values) {
+    if (v.tag === null) own = `${v.value} ${v.unit}`
+    else values[v.tag] = `${v.value} ${v.unit}`
   }
   return {
     id: event.id,
     time: localTime(event.eventAt),
     ...(event.timeOffset < 0 ? { backdated: true } : {}),
     card: event.cardId === PURE_CARD ? 'quick note' : (card?.name ?? event.cardId),
-    tags: event.tags.filter((t) => t !== card?.root),
+    tags: event.tags.filter((tag) => tag !== event.root),
+    ...(own === undefined ? {} : { value: own }),
     ...(Object.keys(values).length ? { values } : {}),
     ...(Object.keys(choices).length ? { choices } : {}),
     ...(event.note ? { note: event.note } : {}),
@@ -147,7 +149,7 @@ function buildServer(db: DB, store: ConfigStore): McpServer {
     'list_entries',
     {
       title: 'Entries between two days',
-      description: `Entries recorded from one local day to another (both inclusive), oldest first. Each entry has its local time, card ("quick note" for entries outside any card), tags, the numbers recorded on tags (values), choices such as mood, and the note. Narrow with card_id or tag. Returns at most ${ENTRIES_MAX}; when more exist the result says so and gives the offset to continue from — prefer a narrower range.`,
+      description: `Entries recorded from one local day to another (both inclusive), oldest first. Each entry has its local time, card ("quick note" for entries outside any card), its tags, the number the entry itself carries (value; on the productivity card, the cells it fills), the numbers on its tags (values, by tag), choices such as mood, and the note. Narrow with card_id or tag. Returns at most ${ENTRIES_MAX}; when more exist the result says so and gives the offset to continue from — prefer a narrower range.`,
       inputSchema: z.object({
         from: day.describe('First local day, YYYY-MM-DD'),
         to: day.describe('Last local day, YYYY-MM-DD'),
@@ -255,7 +257,7 @@ function buildServer(db: DB, store: ConfigStore): McpServer {
       {
         title: 'Read-only SQL',
         description:
-          "One read-only SQLite statement (SELECT or WITH) against the app's database; returns columns and rows, at most 1000 (`truncated` when there were more), and stops a query after 1 second. Writes, ATTACH and PRAGMAs other than schema ones such as pragma_table_info are refused. Tables: events (one row per entry: card_id, event_at in Unix seconds — datetime(event_at, 'unixepoch', 'localtime') gives local time —, time_offset < 0 when backdated, note); checkin_tags (id, checkin_id → events, tag_id → tags_dict: one tag on one entry); tags_dict (name, emoji, note); tag_values (link → checkin_tags.id, unit_id → unit_dict or NULL, value: what that tag carried on that entry — a number in a unit, or a unitless value such as a mood on the tag 心情; a tag may carry several); unit_dict (name); cards (id, def: JSON naming tags and units by id — root, defaultTags, rules); settings (key, value JSON: tag_groups keyed by root tag id, inputs keyed by tag id, layout…); checkin_attachments; event_versions (edits sent from devices). `SELECT sql FROM sqlite_master` shows the full schema. card_id `pure` is a quick note outside any card; list_cards gives each card's status. Prefer the other tools when they already answer the question.",
+          "One read-only SQLite statement (SELECT or WITH) against the app's database; returns columns and rows, at most 1000 (`truncated` when there were more), and stops a query after 1 second. Writes, ATTACH and PRAGMAs other than schema ones such as pragma_table_info are refused. Tables: events (one row per entry: card_id, event_at in Unix seconds — datetime(event_at, 'unixepoch', 'localtime') gives local time —, time_offset < 0 when backdated, note, root_id → tags_dict: the card's own tag, NULL for a quick note); event_tags (event_id → events, position, tag_id → tags_dict: one tag someone picked for that entry); event_values (event_id → events, tag_id → tags_dict or NULL, unit_id → unit_dict, value: one number, on that tag or on the entry itself when tag_id is NULL, which is what the card's root carries — on the productivity card, the cells the entry fills; one number per owner); event_facts (event_id, key, value: the answer to one of the card's choices, such as a mood); the view record_tags (event_id, tag_id) gives a record's root plus every tag it carries, each once; tags_dict (name, emoji, note); unit_dict (name); cards (id, def: JSON naming tags and units by id — root, defaultTags, rules); settings (key, value JSON: tag_groups keyed by root tag id, each with that root's groups; units, each unit_id with its decimals and step; tag_units keyed by tag id, the unit_id that tag carries its number in, a card's root tag carrying one meaning the entry's own number; inputs keyed by tag id, layout…); day_denominators (card_id, day_key, denom: a day that holds other than the default number of productivity cells); checkin_attachments; event_versions (edits sent from devices). `SELECT sql FROM sqlite_master` shows the full schema. card_id `pure` is a quick note outside any card; list_cards gives each card's status. Prefer the other tools when they already answer the question.",
         inputSchema: z.object({ sql: z.string().trim().min(1).max(100_000) }),
         annotations: { title: 'Read-only SQL', ...READ_ONLY },
       },

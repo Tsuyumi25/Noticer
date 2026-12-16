@@ -1,22 +1,22 @@
 import { attachmentIdsOf, setAttachments, type AttachmentFiles } from './attachments.ts'
-import type { CardConfig } from './config.ts'
 import type { DB } from './db.ts'
-import type { FactRow } from './facts.ts'
-import { parseValueKey } from './values.ts'
+import type { EventValue } from './events.ts'
 
 /** The tags someone picked, trimmed, without blanks or repeats. */
 export function pickedTags(picked: string[]): string[] {
   return [...new Set(picked.map((t) => t.trim()).filter((t) => t !== ''))]
 }
 
-export function checkinTags(card: CardConfig, picked: string[]): string[] {
-  return [...new Set([card.root, ...pickedTags(picked)])]
-}
-
-interface CheckinInput {
+export interface CheckinInput {
   note: string | null
+  /** The card's own tag, which is in no record's picked tags; null for a quick note. */
+  root: string | null
+  /** The tags someone picked, in their order. */
   tags: string[]
-  facts: FactRow[]
+  /** The numbers the record carries: its own, and one for each tag that takes one. */
+  values: EventValue[]
+  /** The answers to the card's single-choice questions. */
+  facts: Record<string, string>
   timeOffset: number
   /** Attachment ids in display order; checked beforehand to be uploads this event may take. */
   attachments: string[]
@@ -33,38 +33,30 @@ export function dictionaryIds(db: DB) {
   }
 }
 
-export function writeTagsAndFacts(db: DB, id: number, tags: string[], facts: FactRow[]) {
+/** Writes a record's tags in the order given, the numbers they carry, and the answers to its choices. */
+export function writeTags(db: DB, id: number, tags: string[], values: EventValue[], facts: Record<string, string>) {
   const ids = dictionaryIds(db)
-  const linkTag = db.prepare('INSERT INTO checkin_tags (checkin_id, tag_id) VALUES (?, ?)')
-  const insertValue = db.prepare('INSERT INTO tag_values (link, unit_id, value) VALUES (?, ?, ?)')
-  const links = new Map<string, number>()
-  const link = (name: string) => {
-    let linkId = links.get(name)
-    if (linkId === undefined) {
-      linkId = Number(linkTag.run(id, ids.tag(name)).lastInsertRowid)
-      links.set(name, linkId)
-    }
-    return linkId
+  const insertTag = db.prepare('INSERT INTO event_tags (event_id, position, tag_id) VALUES (?, ?, ?)')
+  const insertValue = db.prepare('INSERT INTO event_values (event_id, tag_id, unit_id, value) VALUES (?, ?, ?, ?)')
+  const insertFact = db.prepare('INSERT INTO event_facts (event_id, key, value) VALUES (?, ?, ?)')
+  ;[...new Set(tags)].forEach((tag, position) => insertTag.run(id, position, ids.tag(tag)))
+  for (const v of values) {
+    insertValue.run(id, v.tag === null ? null : ids.tag(v.tag), ids.unit(v.unit), Number.isInteger(v.value) ? BigInt(v.value) : v.value)
   }
-  for (const name of tags) link(name)
-  for (const f of facts) {
-    const key = parseValueKey(f.k)
-    const value = f.type === 'integer' ? BigInt(f.value) : f.value
-    if (key) insertValue.run(link(key.tag), ids.unit(key.unit), value)
-    else insertValue.run(link(f.k), null, value)
-  }
+  for (const [key, value] of Object.entries(facts)) insertFact.run(id, key, value)
 }
 
 export function createCheckin(
   db: DB,
   files: AttachmentFiles,
   cardId: string,
-  { note, tags, facts, timeOffset, attachments, now }: CheckinInput & { now: number },
+  { note, root, tags, values, facts, timeOffset, attachments, now }: CheckinInput & { now: number },
 ): number {
-  const insertEvent = db.prepare('INSERT INTO events (card_id, created_at, time_offset, note) VALUES (?, ?, ?, ?)')
+  const insertEvent = db.prepare('INSERT INTO events (card_id, created_at, time_offset, note, root_id) VALUES (?, ?, ?, ?, ?)')
   return db.transaction(() => {
-    const id = Number(insertEvent.run(cardId, now, timeOffset, note).lastInsertRowid)
-    writeTagsAndFacts(db, id, tags, facts)
+    const rootId = root === null ? null : dictionaryIds(db).tag(root)
+    const id = Number(insertEvent.run(cardId, now, timeOffset, note, rootId).lastInsertRowid)
+    writeTags(db, id, tags, values, facts)
     setAttachments(db, files, id, attachments)
     return id
   })()
@@ -81,12 +73,15 @@ export function findEvent(db: DB, id: number): StoredEvent | undefined {
     .get(id)
 }
 
-/** Replaces an event's note, time, tags and values; created_at stays, so the new time becomes the offset from it. */
-export function updateCheckin(db: DB, files: AttachmentFiles, id: number, { note, tags, facts, timeOffset, attachments }: CheckinInput) {
+/** Replaces an event's note, time, tags, numbers and choices; created_at stays, so the new time becomes the offset from it. */
+export function updateCheckin(db: DB, files: AttachmentFiles, id: number, { note, root, tags, values, facts, timeOffset, attachments }: CheckinInput) {
   const dropped = db.transaction(() => {
-    db.prepare('UPDATE events SET time_offset = ?, note = ? WHERE id = ?').run(timeOffset, note, id)
-    db.prepare('DELETE FROM checkin_tags WHERE checkin_id = ?').run(id)
-    writeTagsAndFacts(db, id, tags, facts)
+    const rootId = root === null ? null : dictionaryIds(db).tag(root)
+    db.prepare('UPDATE events SET time_offset = ?, note = ?, root_id = ? WHERE id = ?').run(timeOffset, note, rootId, id)
+    db.prepare('DELETE FROM event_values WHERE event_id = ?').run(id)
+    db.prepare('DELETE FROM event_tags WHERE event_id = ?').run(id)
+    db.prepare('DELETE FROM event_facts WHERE event_id = ?').run(id)
+    writeTags(db, id, tags, values, facts)
     db.prepare('DELETE FROM event_versions WHERE event_id = ?').run(id)
     return setAttachments(db, files, id, attachments)
   })()

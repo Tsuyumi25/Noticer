@@ -2,7 +2,7 @@ import Database from 'better-sqlite3'
 import { readFileSync } from 'node:fs'
 
 const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8')
-const VERSION = 2
+const VERSION = 3
 
 export type DB = Database.Database
 

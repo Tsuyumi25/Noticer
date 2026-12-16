@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { dayStarts, evaluateNow } from 'server/rules'
-import { valuesIn } from 'server/values'
+import { valuesIn } from 'server/events'
 import { Calendar, Clock } from 'lucide-vue-next'
 import { computed, type Component } from 'vue'
 import { locale, t, type MessageKey } from '../../i18n/index.ts'
@@ -28,7 +28,7 @@ function loggedDay(start: number, end: number) {
   const list = counted(draft.value.find).filter((e) => e.eventAt >= start && e.eventAt < end)
   if (!list.length) return { state: 'none', value: '' }
   const unit = data.units[0]
-  const last = unit ? list.map((e) => valuesIn(e.facts, unit.unit)[0]).findLast((v) => v !== undefined) : undefined
+  const last = unit ? list.map((e) => valuesIn(e, unit.unit)[0]).findLast((v) => v !== undefined) : undefined
   return { state: 'logged', value: last !== undefined ? last.toFixed(unit!.decimals) : unit ? '' : String(list.length) }
 }
 

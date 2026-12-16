@@ -7,16 +7,12 @@ import { SHEET } from './context.ts'
 import type { SheetPlugin } from './plugins.ts'
 
 /**
- * The tags lie open on the record screen itself, picked where they stand; a tag that carries a number takes it from the
- * keypad. The numbers the card's own tag carries sit on the title line, and the pencil arranges the groups.
+ * The tags lie open on the record screen itself, picked where they stand; an item goes to the number bar. The record's
+ * own number sits on the title line, a tap away from the bar, and the pencil arranges the groups.
  */
 defineProps<{ plugin: SheetPlugin }>()
-const { card, tags, setTags, values, amounts, pad, openValue, editTags } = inject(SHEET)!
-const own = computed(() => values.value.filter((v) => v.auto))
-const amountText = (tag: string) => {
-  const v = amounts.value[tag]
-  return v === null || v === undefined ? '—' : v.toFixed(values.value.find((x) => x.tag === tag)!.decimals)
-}
+const { card, tags, setTags, isItem, itemText, ownText, hand, takeItem, clearItem, chooseUnit, holdOwn, editTags } = inject(SHEET)!
+const focus = computed(() => hand.value?.owner ?? null)
 </script>
 
 <template>
@@ -28,9 +24,7 @@ const amountText = (tag: string) => {
           {{ plugin.name }}
         </span>
       </span>
-      <button v-for="v in own" :key="v.tag" class="zone amt" :class="{ empty: amounts[v.tag] == null, held: pad === v.tag }" @click="openValue(v.tag)">
-        {{ amountText(v.tag) }}<small class="unit">{{ v.unit }}</small>
-      </button>
+      <button v-if="ownText !== null" class="zone amt" :class="{ held: hand?.owner === null }" @click="holdOwn()">{{ ownText }}</button>
       <button class="zone edit" :aria-label="t('sheet.edit')" @click="editTags()"><Pencil :size="16" /></button>
     </div>
     <TagPicker
@@ -38,11 +32,13 @@ const amountText = (tag: string) => {
       :card-id="card.id"
       :editing="false"
       :model-value="tags"
-      :values="values"
-      :amounts="amounts"
-      :active-value="pad"
+      :is-item="isItem"
+      :item-text="itemText"
+      :focus="focus"
       @update:model-value="setTags"
-      @value="openValue"
+      @item="takeItem"
+      @clear="clearItem"
+      @hold="chooseUnit"
     />
   </div>
 </template>
@@ -50,11 +46,6 @@ const amountText = (tag: string) => {
 <style scoped>
 .flat-tags {
   padding-bottom: 6px;
-}
-.zone.amt .unit {
-  margin-left: 2px;
-  font-weight: 500;
-  opacity: 0.7;
 }
 .zone.amt.held {
   box-shadow: inset 0 0 0 2px var(--color-indigo-400);

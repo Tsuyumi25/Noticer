@@ -1,4 +1,4 @@
-import { configSchema, type Config, type ConfigStore, type RawConfig } from './config.ts'
+import { configSchema, renameUnitIn, type Config, type ConfigStore, type RawConfig } from './config.ts'
 import { dictionaryIds } from './checkin.ts'
 import type { DB } from './db.ts'
 
@@ -8,11 +8,15 @@ type Filter = { kind: string; tags?: unknown[] } & Json
 type Find = { blocks?: { layers: Filter[][] }[] } & Json
 type Rules = { find: Find; back?: ({ measure: Json; find?: Find } & Json) | null } & Json
 type Group = { name: string; color: string; tags: unknown[] }
-type RootEntry = { emoji?: string; groups: Group[]; values?: Record<string, Json> }
+type RootEntry = { emoji?: string; groups: Group[] }
+type UnitEntry = { unit: unknown } & Json
 
-const OWN_KEYS = new Set(['cards', 'tagGroups', 'factInputs', 'tagNotes'])
+const OWN_KEYS = new Set(['cards', 'tagGroups', 'factInputs', 'tagNotes', 'units', 'tagUnits'])
 const TAG_GROUPS = 'tag_groups'
 const INPUTS = 'inputs'
+/** Kept as a list, so the units stay in the order they are listed. */
+const UNITS = 'units'
+const TAG_UNITS = 'tag_units'
 
 function mapFind(find: Find, tag: Map1): Find {
   return {
@@ -85,14 +89,18 @@ export function assemble(db: DB): RawConfig {
     tagGroups[root.name] = defined({
       emoji: root.emoji || undefined,
       groups: entry.groups.map((g) => ({ ...g, tags: g.tags.map((id) => ({ label: name(id), emoji: tag(id).emoji })) })),
-      values: entry.values && Object.fromEntries(Object.entries(entry.values).map(([id, spec]) => [name(Number(id)), { ...spec, unit: unit(spec.unit) }])),
     }) as RootEntry
   }
 
+  const units = Object.fromEntries(((settings.get(UNITS) ?? []) as UnitEntry[]).map(({ unit: id, ...u }) => [unit(id), u]))
+  const tagUnits = Object.fromEntries(
+    Object.entries((settings.get(TAG_UNITS) ?? {}) as Record<string, UnitEntry>).map(([id, spec]) => [name(Number(id)), { ...spec, unit: unit(spec.unit) }]),
+  )
   const factInputs = Object.fromEntries(Object.entries((settings.get(INPUTS) ?? {}) as Record<string, Json>).map(([id, input]) => [name(Number(id)), input]))
   const tagNotes = Object.fromEntries(tags.filter((t) => t.note !== null).map((t) => [t.name, t.note]))
-  const rest = Object.fromEntries([...settings].filter(([key]) => key !== TAG_GROUPS && key !== INPUTS))
-  return { ...rest, cards, tagGroups, factInputs, tagNotes }
+  const own = new Set([TAG_GROUPS, INPUTS, UNITS, TAG_UNITS])
+  const rest = Object.fromEntries([...settings].filter(([key]) => !own.has(key)))
+  return { ...rest, cards, tagGroups, factInputs, tagNotes, units, tagUnits }
 }
 
 function persist(db: DB, raw: RawConfig) {
@@ -133,14 +141,13 @@ function persist(db: DB, raw: RawConfig) {
     }))
     const rootId = tagId(root)
     if (entry.emoji !== undefined) giveEmoji(rootId, entry.emoji)
-    stored[rootId] = defined({
-      groups,
-      values: entry.values && Object.fromEntries(Object.entries(entry.values).map(([tag, spec]) => [tagId(tag), { ...spec, unit: unitId(spec.unit) }])),
-    })
+    stored[rootId] = { groups }
   }
   for (const [id, emoji] of emojis) setEmoji.run(emoji, id)
 
   const inputs = Object.fromEntries(Object.entries((raw.factInputs ?? {}) as Record<string, Json>).map(([key, input]) => [tagId(key), input]))
+  const units = Object.entries((raw.units ?? {}) as Record<string, Json>).map(([name, u]) => ({ unit: unitId(name), ...u }))
+  const tagUnits = Object.fromEntries(Object.entries((raw.tagUnits ?? {}) as Record<string, UnitEntry>).map(([tag, s]) => [tagId(tag), { ...s, unit: unitId(s.unit) }]))
 
   db.prepare('UPDATE tags_dict SET note = NULL WHERE note IS NOT NULL').run()
   for (const [tag, note] of Object.entries((raw.tagNotes ?? {}) as Record<string, string>)) setNote.run(note, tagId(tag))
@@ -148,6 +155,8 @@ function persist(db: DB, raw: RawConfig) {
   db.prepare('DELETE FROM settings').run()
   putSetting.run(TAG_GROUPS, JSON.stringify(stored))
   putSetting.run(INPUTS, JSON.stringify(inputs))
+  putSetting.run(UNITS, JSON.stringify(units))
+  putSetting.run(TAG_UNITS, JSON.stringify(tagUnits))
   for (const [key, value] of Object.entries(raw)) if (!OWN_KEYS.has(key) && value !== undefined) putSetting.run(key, JSON.stringify(value))
 }
 
@@ -160,14 +169,32 @@ export function writeDefinitions(db: DB, raw: RawConfig): Config {
 }
 
 export function dbStore(db: DB): ConfigStore {
+  const update = (edit: (raw: RawConfig) => void) =>
+    db.transaction(() => {
+      const raw = assemble(db)
+      edit(raw)
+      const config = configSchema.parse(raw)
+      persist(db, raw)
+      return config
+    })()
   return {
     read: () => configSchema.parse(assemble(db)),
-    update: (edit) =>
+    update,
+    // The settings and every recorded number name a unit by its id, so renaming the id renames them all. A name some
+    // older numbers already use takes those numbers in instead.
+    renameUnit: (from, to) =>
       db.transaction(() => {
-        const raw = assemble(db)
-        edit(raw)
-        const config = configSchema.parse(raw)
-        persist(db, raw)
+        const find = db.prepare<[string], { id: number }>('SELECT id FROM unit_dict WHERE name = ?')
+        const old = find.get(from)?.id
+        const taken = find.get(to)?.id
+        if (old === undefined) return update((raw) => renameUnitIn(raw, from, to))
+        if (taken === undefined) {
+          db.prepare('UPDATE unit_dict SET name = ? WHERE id = ?').run(to, old)
+          return update(() => {})
+        }
+        db.prepare('UPDATE event_values SET unit_id = ? WHERE unit_id = ?').run(taken, old)
+        const config = update((raw) => renameUnitIn(raw, from, to))
+        db.prepare('DELETE FROM unit_dict WHERE id = ?').run(old)
         return config
       })(),
   }

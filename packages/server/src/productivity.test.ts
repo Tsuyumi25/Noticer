@@ -6,15 +6,16 @@ import { createApp } from './app.ts'
 import { AttachmentFiles } from './attachments.ts'
 import { emptyConfig, memoryStore, type CardConfig } from './config.ts'
 import { openDb } from './db.ts'
-import type { EventRecord } from './events.ts'
+import type { EventRecord, EventValue } from './events.ts'
 import { bandOf, buildDay, dayWindows, defaultProductivity, PRODUCTIVITY_CARD } from './productivity.ts'
 import { cardCalendar } from './review.ts'
 
 const H = 3600
 const local = (d: number, h = 12) => new Date(2026, 5, d, h).getTime() / 1000
 let nextId = 1
-const ev = (eventAt: number, cardId: string, tags: string[] = [], facts: EventRecord['facts'] = {}): EventRecord => ({
-  id: nextId++, cardId, eventAt, timeOffset: 0, note: null, tags, facts, attachments: [], versions: [],
+/** `tags[0]` is the card's root. */
+const ev = (eventAt: number, cardId: string, tags: string[] = [], values: EventValue[] = []): EventRecord => ({
+  id: nextId++, cardId, eventAt, timeOffset: 0, note: null, root: tags[0] ?? null, tags, values, facts: {}, attachments: [], versions: [],
 })
 const sleep = (at: number) => ev(at, 'sleep_start', ['睡覺'])
 const wake = (at: number) => ev(at, 'sleep_end', ['起床'])
@@ -27,8 +28,8 @@ const card: CardConfig = {
   rules: { find: { match: 'all', blocks: [] }, now: {}, back: null },
   productivity: defaultProductivity,
 }
-const config = { tagGroups: { 專注: { groups: [], values: { 專注: { unit: '格', decimals: 0 } } } } }
-const cells = (at: number, n: number, tags: string[] = []) => ev(at, PRODUCTIVITY_CARD, ['專注', ...tags], { '專注:格': n })
+const config = { tagGroups: {}, units: { 格: { decimals: 0, step: 1 } }, tagUnits: { 專注: { unit: '格' } } }
+const cells = (at: number, n: number, tags: string[] = []) => ev(at, PRODUCTIVITY_CARD, ['專注', ...tags], [{ tag: null, value: n, unit: '格' }])
 
 describe('dayWindows', () => {
   it('starts a day from waking at the last wake that ends a main sleep, not at a nap', () => {
@@ -94,7 +95,7 @@ describe('productivity API', () => {
 
     expect((await send('POST', '/productivity', { name: '專注', emoji: '⚡', unit: '格' })).status).toBe(201)
     expect((await send('POST', '/productivity', { name: '專注', emoji: '⚡', unit: '格' })).status).toBe(409)
-    expect((await send('POST', '/checkin', { cardId: PRODUCTIVITY_CARD, note: '', tags: [], facts: { '專注:格': 20 }, attachments: [] })).status).toBe(201)
+    expect((await send('POST', '/checkin', { cardId: PRODUCTIVITY_CARD, note: '', tags: [], values: [{ value: 20, unit: '格' }], attachments: [] })).status).toBe(201)
 
     expect((await send('PUT', '/productivity/day', { denom: 40 })).status).toBe(204)
     expect(await (await send('GET', '/productivity/day')).json()).toMatchObject({ used: 20, denom: 40 })

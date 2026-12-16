@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { writeTagsAndFacts } from './checkin.ts'
+import { dictionaryIds, writeTags } from './checkin.ts'
 import type { DB } from './db.ts'
-import type { FactRow } from './facts.ts'
+import { legacyValues } from './legacy.ts'
 
 const factSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), value: z.string() }),
@@ -31,25 +31,21 @@ export type BackupRecord = z.infer<typeof recordSchema>
 export type MonthFile = z.infer<typeof monthFileSchema>
 type Fact = z.infer<typeof factSchema>
 
-function toRow(k: string, fact: Fact): FactRow {
-  switch (fact.type) {
-    case 'boolean':
-      return { k, type: 'integer', value: fact.value ? 1 : 0 }
-    default:
-      return { k, ...fact }
-  }
-}
+/** A boolean the old app stored becomes the number it stood for; every other value keeps its own type. */
+const valueOf = (fact: Fact): number | string => (fact.type === 'boolean' ? (fact.value ? 1 : 0) : fact.value)
 
-export function importRecords(db: DB, records: BackupRecord[]): number {
+/** Reloads the database from old-format records; `roots` gives the root tag of each card, as the definitions name it. */
+export function importRecords(db: DB, records: BackupRecord[], roots: Map<string, string>): number {
   const insertEvent = db.prepare(
-    'INSERT INTO events (id, card_id, created_at, time_offset, note) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO events (id, card_id, created_at, time_offset, note, root_id) VALUES (?, ?, ?, ?, ?, ?)',
   )
 
   const run = db.transaction(() => {
     db.exec(`
       DELETE FROM checkin_attachments;
-      DELETE FROM tag_values;
-      DELETE FROM checkin_tags;
+      DELETE FROM event_facts;
+      DELETE FROM event_values;
+      DELETE FROM event_tags;
       DELETE FROM events;
       DELETE FROM cards;
       DELETE FROM day_denominators;
@@ -57,13 +53,17 @@ export function importRecords(db: DB, records: BackupRecord[]): number {
       DELETE FROM unit_dict;
       DELETE FROM tags_dict;
     `)
+    const ids = dictionaryIds(db)
     for (const r of records) {
       const createdAt = Date.parse(r.created_at) / 1000
       if (createdAt + r.time_offset !== Date.parse(r.event_at) / 1000) {
         throw new Error(`event ${r.id}: created_at + time_offset does not match event_at`)
       }
-      insertEvent.run(r.id, r.card_id, createdAt, r.time_offset, r.note)
-      writeTagsAndFacts(db, r.id, [...new Set(r.tags)], Object.entries(r.facts).map(([k, fact]) => toRow(k, fact)))
+      const root = roots.get(r.card_id) ?? null
+      const given = Object.fromEntries(Object.entries(r.facts).map(([k, fact]) => [k, valueOf(fact)]))
+      const { tags, values, facts } = legacyValues(root, r.tags, given)
+      insertEvent.run(r.id, r.card_id, createdAt, r.time_offset, r.note, root === null ? null : ids.tag(root))
+      writeTags(db, r.id, tags, values, facts)
     }
     return records.length
   })

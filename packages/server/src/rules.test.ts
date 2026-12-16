@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { Find, Rules } from './config.ts'
-import type { EventRecord } from './events.ts'
+import { tagsOf, type EventRecord, type EventValue } from './events.ts'
 import { evaluateDays, evaluateNow, matchesFind } from './rules.ts'
 
 const H = 3600
 const local = (d: number, h = 12, m = 0) => new Date(2026, 5, d, h, m).getTime() / 1000
 let nextId = 1
-const ev = (eventAt: number, tags: string[], facts: EventRecord['facts'] = {}): EventRecord => ({
-  id: nextId++, cardId: 'x', eventAt, timeOffset: 0, note: null, tags, facts, attachments: [], versions: [],
-})
+const amount = (tag: string | null, value: number, unit: string): EventValue => ({ tag, value, unit })
+/** `tags[0]` is the card's root; the rest are the tags someone picked. */
+const ev = (eventAt: number, tags: string[], values: EventValue[] = []): EventRecord => {
+  const root = tags[0] ?? null
+  const picked = tags.slice(1)
+  return { id: nextId++, cardId: 'x', eventAt, timeOffset: 0, note: null, root, tags: tagsOf({ root, tags: picked }), values, facts: {}, attachments: [], versions: [] }
+}
 const all: Find = { match: 'all', blocks: [] }
 type Row = Find['blocks'][number]['layers'][number][number]
 const has = (...tags: string[]): Row => ({ kind: 'tag', op: 'has', tags })
@@ -135,16 +139,19 @@ describe('evaluateDays', () => {
     expect(strip?.states.slice(2, 4)).toEqual(['good', 'danger'])
   })
 
-  it('sums or reads the values recorded in a unit across tags, leaving days without one empty', () => {
+  it("adds up a record's own number and its tags' in a unit, and reads the record's own first on the newest day", () => {
     const events = [
-      ev(local(14), ['練習', '鋼琴'], { '鋼琴:分鐘': 15 }),
-      ev(local(20, 8), ['練習', '鋼琴', '吉他'], { '鋼琴:分鐘': 10, '吉他:分鐘': 5 }),
-      ev(local(20, 9), ['練習', '長笛'], { '長笛:分鐘': 20, '長笛:首': 2 }),
+      ev(local(14), ['練習', '鋼琴'], [amount('鋼琴', 15, '分鐘')]),
+      ev(local(20, 8), ['練習', '鋼琴', '吉他'], [amount(null, 5, '分鐘'), amount('鋼琴', 10, '分鐘'), amount('吉他', 20, '分鐘')]),
+      ev(local(20, 9), ['練習', '長笛'], [amount('長笛', 2, '首')]),
     ]
     const total = evaluateDays(rules({ span: 'day', measure: { kind: 'total', unit: '分鐘' }, want: { kind: 'atLeast', n: 20 } }), '練習', events, now)
     expect(total?.values.slice(-1)).toEqual([35])
     expect(total?.states[0]).toBe('warning')
-    const weights = [ev(local(19, 8), ['體重'], { '體重:kg': 53.2 }), ev(local(19, 22), ['體重'], { '體重:kg': 53.6 })]
+    const weights = [
+      ev(local(19, 8), ['體重'], [amount(null, 53.2, 'kg')]),
+      ev(local(19, 22), ['體重', '空腹'], [amount(null, 53.6, 'kg'), amount('空腹', 50, 'kg')]),
+    ]
     const last = evaluateDays(rules({ span: 'day', measure: { kind: 'last', unit: 'kg' }, want: { kind: 'off' } }), '體重', weights, now)
     expect(last?.values.slice(-2)).toEqual([53.6, null])
     expect(last?.states.slice(-2)).toEqual(['logged', 'none'])

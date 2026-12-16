@@ -24,5 +24,5 @@ export const pickedDeleted = (pick: VersionPick | undefined) => pick?.tabs[pick.
 export function asVersion(event: ConflictEvent, index: number): SheetEvent {
   const v = event.versions[index]
   if (!v || v.deleted) return event
-  return { ...event, eventAt: v.eventAt ?? event.eventAt, note: v.note, tags: v.tags, facts: v.facts }
+  return { ...event, eventAt: v.eventAt ?? event.eventAt, note: v.note, tags: v.tags, values: v.values, facts: v.facts }
 }

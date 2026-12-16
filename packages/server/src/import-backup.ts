@@ -42,7 +42,8 @@ const converted = convertLegacyValues(legacy, records)
 
 resetDb()
 const db = openDb(dbPath)
-const count = importRecords(db, converted.records)
+const roots = new Map(converted.config.cards.map((c) => [c.id, String(c.root)]))
+const count = importRecords(db, converted.records, roots)
 writeDefinitions(db, converted.config)
 console.log(`Wrote the definitions into ${dbPath}`)
 // Backup files carry no attachment bytes, so the events they replace take theirs along.

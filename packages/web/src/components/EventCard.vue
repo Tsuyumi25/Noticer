@@ -4,7 +4,7 @@ import { CircleQuestionMark } from 'lucide-vue-next'
 import type { CardConfig } from 'server/config'
 import type { EventRecord } from 'server/events'
 import { PURE_CARD } from 'server/pure'
-import { parseValueKey } from 'server/values'
+import { amountText, unitDecimals } from '../values.ts'
 import { computed, ref } from 'vue'
 import { isVideo, isVisual, previewUrl } from '../attachments.ts'
 import { t } from '../i18n/index.ts'
@@ -22,23 +22,28 @@ const { data: config } = useQuery(configQuery)
 const card = computed(() => config.value?.cards.find((c) => c.id === props.event.cardId) as CardConfig | undefined)
 const quick = computed(() => props.event.cardId === PURE_CARD)
 const colors = computed(() => (config.value ? tagColors(config.value) : new Map<string, string>()))
-const tags = computed(() => props.event.tags.filter((tag) => tag !== card.value?.root).map((label) => ({ label, color: colors.value.get(label) })))
+/** One pill per tag that carries no number of its own. */
+const tags = computed(() =>
+  props.event.tags
+    .filter((tag) => tag !== props.event.root && !props.event.values.some((v) => v.tag === tag))
+    .map((label) => ({ label, color: colors.value.get(label) })),
+)
 
-type Chip = { name: string; amount: string; unit: string }
-/** Values and the config's choices; facts kept from the old app that nothing models stay hidden. */
+type Chip = { key: string; name: string; amount: string }
+/** The record's own number alone, then each tag with the number on it, then the choices the card asked. */
 const chips = computed(() => {
-  const specs = card.value ? (config.value?.tagGroups[card.value.root]?.values ?? {}) : {}
-  return Object.entries(props.event.facts).flatMap(([key, value]): Chip[] => {
-    const parsed = parseValueKey(key)
-    if (parsed && typeof value === 'number') {
-      const decimals = specs[parsed.tag]?.decimals
-      return [{ name: parsed.tag, amount: decimals === undefined ? String(value) : value.toFixed(decimals), unit: parsed.unit }]
-    }
+  const numbers = props.event.values.map((v): Chip => ({
+    key: `value-${v.tag ?? ''}`,
+    name: v.tag ?? '',
+    amount: amountText(v.value, v.unit, unitDecimals(config.value, v.unit)),
+  }))
+  const choices = Object.entries(props.event.facts).flatMap(([key, value]): Chip[] => {
     const input = config.value?.factInputs[key]
     if (!input) return []
     const label = input.options.find((o) => o.value === value)?.label
-    return [{ name: input.name, amount: label ? `${value} ${label}` : String(value), unit: '' }]
+    return [{ key, name: input.name, amount: label ? `${value} ${label}` : value }]
   })
+  return [...numbers, ...choices]
 })
 
 const color = computed(() => tags.value.find((tag) => tag.color)?.color ?? (card.value && config.value ? cardColor(config.value, card.value) : '#a1a1aa'))
@@ -80,9 +85,9 @@ function menuFromHold() {
       </div>
       <div v-if="tags.length || chips.length" class="chips">
         <span v-for="tag in tags" :key="tag.label" class="tag" :style="tag.color ? { background: `${tag.color}22`, color: tag.color } : undefined">{{ tag.label }}</span>
-        <span v-for="chip in chips" :key="chip.name" class="vchip">
-          <span class="vn">{{ chip.name }}</span>
-          <span class="va">{{ chip.amount }}<small v-if="chip.unit">{{ chip.unit }}</small></span>
+        <span v-for="chip in chips" :key="chip.key" class="vchip">
+          <span v-if="chip.name" class="vn">{{ chip.name }}</span>
+          <span class="va">{{ chip.amount }}</span>
         </span>
       </div>
       <p v-if="note" class="note">{{ note }}</p>

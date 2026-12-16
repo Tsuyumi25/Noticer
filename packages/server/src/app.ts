@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { AttachmentFiles, findAttachment, MAX_ATTACHMENT_BYTES, MAX_THUMB_BYTES, saveUpload, sendFile, thumbType, unknownAttachments } from './attachments.ts'
-import { checkinTags, createCheckin, deleteCheckin, findEvent, pickedTags, updateCheckin } from './checkin.ts'
+import { createCheckin, deleteCheckin, findEvent, pickedTags, updateCheckin } from './checkin.ts'
 import {
   appearanceSchema,
   layoutSchema,
@@ -14,15 +14,15 @@ import {
   sheetSchema,
   stripSchema,
   tagGroupsSchema,
-  valueSpecSchema,
+  unitSchema,
   type Config,
   type ConfigStore,
 } from './config.ts'
 import { PURE_CARD } from './pure.ts'
 import { buildDashboard } from './dashboard.ts'
 import type { DB } from './db.ts'
-import { dayCounts, listConflicts, listEvents, listMedia, searchEvents } from './events.ts'
-import { cardInputs, readFacts, type FactRow } from './facts.ts'
+import { dayCounts, listConflicts, listEvents, listMedia, searchEvents, type EventValue } from './events.ts'
+import { cardInputs, readChoices, readValues, type ValueInput } from './facts.ts'
 import { buildDay, dayWindows, defaultProductivity, denominators, forgetDenominators, PRODUCTIVITY_CARD, setDenominator, settingsOf } from './productivity.ts'
 import { cardCalendar, reportCounts } from './review.ts'
 import { analyzeSleep } from './sleep-analysis.ts'
@@ -69,8 +69,11 @@ const productivityDayBody = z.object({ at: z.number().int().optional(), denom: z
 const newProductivityBody = z.object({
   name: z.string().trim().min(1),
   emoji: z.string().trim().min(1),
-  unit: valueSpecSchema.shape.unit,
+  unit: z.string().trim().min(1),
 })
+
+/** A number on one of the record's tags, or on the record itself when no tag is named. */
+const valueBody = z.object({ tag: z.string().optional(), value: z.number(), unit: z.string() })
 
 // A backdated checkin keeps created_at at submit time and moves event_at by a non-positive offset.
 const checkinBody = z.object({
@@ -78,7 +81,9 @@ const checkinBody = z.object({
   note: z.string(),
   tags: z.array(z.string()),
   timeOffset: z.number().int().max(0).optional(),
-  facts: z.record(z.string(), z.union([z.number(), z.string()])).optional(),
+  values: z.array(valueBody).default([]),
+  /** The answers to the card's single-choice questions. */
+  facts: z.record(z.string(), z.string()).default({}),
   /** Uploaded attachment ids, in the order shown. */
   attachments: z.array(z.string()).default([]),
 })
@@ -88,7 +93,8 @@ const eventBody = z.object({
   note: z.string(),
   tags: z.array(z.string()),
   eventAt: z.number().int(),
-  facts: z.record(z.string(), z.union([z.number(), z.string()])).optional(),
+  values: z.array(valueBody).default([]),
+  facts: z.record(z.string(), z.string()).default({}),
   /** The event's attachments after the edit, in order; ones left out are deleted. */
   attachments: z.array(z.string()).default([]),
 })
@@ -107,7 +113,18 @@ const eventParam = z.object({ id: z.coerce.number().int() })
 
 const tagGroupsBody = z.object({ groups: tagGroupsSchema })
 
-const tagValuesBody = z.object({ values: z.record(z.string(), valueSpecSchema) })
+/** A unit as someone names and keeps it. */
+const unitBody = z.object({ name: z.string().trim().min(1), unit: unitSchema })
+/** The unit a tag carries its number in from now on; null makes it carry none. */
+const tagUnitBody = z.object({ unit: z.string().nullable() })
+
+/** A card whose rules measure a unit none of its own tags carries any more. */
+function strandedMeasure(config: Config): string | undefined {
+  return config.cards.find((k) => {
+    const m = k.rules.back?.measure
+    return m !== undefined && 'unit' in m && !rootUnits(config, k.root).includes(m.unit)
+  })?.id
+}
 
 /** A card from a chosen root and the tags it starts with picked; `copyOf` names a card with that root whose hidden tags, choices and rules it takes. */
 const newCardBody = z.object({
@@ -126,20 +143,26 @@ const sheetBody = z.object({ sheet: sheetSchema, facts: z.array(z.string()) })
 
 const tagNoteBody = z.object({ note: z.string() })
 
-type Write = { ok: true; tags: string[]; rows: FactRow[] } | { ok: false; status: 400 | 404 | 422; error: string }
+type Write =
+  | { ok: true; root: string | null; tags: string[]; values: EventValue[]; facts: Record<string, string> }
+  | { ok: false; status: 400 | 404 | 422; error: string }
 
-/** What a checkin through this card writes; a quick note writes only the tags picked and takes no values. */
-function resolveWrite(config: Config, cardId: string, tags: string[], facts: Record<string, number | string>): Write {
+/** What a checkin through this card writes; a quick note belongs to no card, so it has no root and takes no numbers. */
+function resolveWrite(config: Config, cardId: string, tags: string[], values: ValueInput[], facts: Record<string, string>): Write {
   if (cardId === PURE_CARD) {
-    if (Object.keys(facts).length > 0) return { ok: false, status: 400, error: 'a quick note takes no values' }
-    return { ok: true, tags: pickedTags(tags), rows: [] }
+    if (Object.keys(facts).length > 0) return { ok: false, status: 400, error: 'a quick note answers no choices' }
+    if (values.length > 0) return { ok: false, status: 400, error: 'a quick note takes no values' }
+    return { ok: true, root: null, tags: pickedTags(tags), values: [], facts: {} }
   }
   const card = config.cards.find((k) => k.id === cardId)
   if (!card) return { ok: false, status: 404, error: `unknown card ${cardId}` }
-  const written = checkinTags(card, tags)
-  const read = readFacts(config, card, facts, written)
+  // The root is on the record itself, so it never takes up room among the tags someone picked.
+  const picked = pickedTags(tags).filter((tag) => tag !== card.root)
+  const read = readValues(config, card, picked, values)
   if (!read.ok) return read
-  return { ok: true, tags: written, rows: read.rows }
+  const choices = readChoices(config, card, facts)
+  if (!choices.ok) return choices
+  return { ok: true, root: card.root, tags: picked, values: read.values, facts: choices.facts }
 }
 
 const api = new Hono<Env>()
@@ -171,9 +194,8 @@ const api = new Hono<Env>()
         rules: { find: { match: 'all', blocks: [] }, now: {}, back: { span: 'day', measure: { kind: 'total', unit }, want: { kind: 'off' } } },
         productivity: defaultProductivity,
       })
-      raw.tagGroups ??= {}
-      const own = raw.tagGroups[name]
-      raw.tagGroups[name] = { ...own, groups: own?.groups ?? [], values: { ...own?.values, [name]: { unit, decimals: 0 } } }
+      raw.units = { [unit]: { decimals: 0, step: 1 }, ...(raw.units as object | undefined) }
+      raw.tagUnits = { ...(raw.tagUnits as object | undefined), [name]: { unit } }
     })
     return c.json({ id: PRODUCTIVITY_CARD }, 201)
   })
@@ -213,8 +235,8 @@ const api = new Hono<Env>()
     return c.json(analyzeSleep(blocksOf(sleepEvents(events, now)), now))
   })
   .post('/checkin', zValidator('json', checkinBody), (c) => {
-    const { cardId, note, tags, timeOffset = 0, facts = {}, attachments } = c.req.valid('json')
-    const write = resolveWrite(c.var.store.read(), cardId, tags, facts)
+    const { cardId, note, tags, timeOffset = 0, values, facts, attachments } = c.req.valid('json')
+    const write = resolveWrite(c.var.store.read(), cardId, tags, values, facts)
     if (!write.ok) return c.json({ error: write.error }, write.status)
     const unknown = unknownAttachments(c.var.db, attachments, null)
     if (unknown.length) return c.json({ error: `unknown attachments ${unknown.join(', ')}` }, 400)
@@ -222,8 +244,10 @@ const api = new Hono<Env>()
     const now = Math.floor(Date.now() / 1000)
     const id = createCheckin(c.var.db, c.var.files, cardId, {
       note: trimmed === '' ? null : trimmed,
+      root: write.root,
       tags: write.tags,
-      facts: write.rows,
+      values: write.values,
+      facts: write.facts,
       now,
       timeOffset,
       attachments,
@@ -232,19 +256,21 @@ const api = new Hono<Env>()
   })
   .put('/events/:id', zValidator('param', eventParam), zValidator('json', eventBody), (c) => {
     const { id } = c.req.valid('param')
-    const { note, tags, eventAt, facts = {}, attachments } = c.req.valid('json')
+    const { note, tags, eventAt, values, facts, attachments } = c.req.valid('json')
     const stored = findEvent(c.var.db, id)
     if (!stored) return c.json({ error: `unknown event ${id}` }, 404)
     if (eventAt > Math.floor(Date.now() / 1000)) return c.json({ error: 'eventAt is in the future' }, 400)
-    const write = resolveWrite(c.var.store.read(), stored.cardId, tags, facts)
+    const write = resolveWrite(c.var.store.read(), stored.cardId, tags, values, facts)
     if (!write.ok) return c.json({ error: write.error }, write.status)
     const unknown = unknownAttachments(c.var.db, attachments, id)
     if (unknown.length) return c.json({ error: `unknown attachments ${unknown.join(', ')}` }, 400)
     const trimmed = note.trim()
     updateCheckin(c.var.db, c.var.files, id, {
       note: trimmed === '' ? null : trimmed,
+      root: write.root,
       tags: write.tags,
-      facts: write.rows,
+      values: write.values,
+      facts: write.facts,
       timeOffset: eventAt - stored.createdAt,
       attachments,
     })
@@ -379,8 +405,7 @@ const api = new Hono<Env>()
     if (!card) return c.json({ error: 'unknown card' }, 404)
     const root = card.root
     const tags = cardTags(c.var.db, config, card)
-    const specs = config.tagGroups[root]?.values ?? {}
-    const units = rootUnits(config, root).map((unit) => ({ unit, decimals: Math.max(...Object.values(specs).filter((s) => s.unit === unit).map((s) => s.decimals)) }))
+    const units = rootUnits(config, root).map((unit) => ({ unit, decimals: config.units[unit]!.decimals }))
     const now = Math.floor(Date.now() / 1000)
     return c.json({
       card: { id: card.id, name: card.name, emoji: card.emoji, root },
@@ -447,27 +472,38 @@ const api = new Hono<Env>()
   .put('/tag-groups/:root', zValidator('json', tagGroupsBody), (c) => {
     const root = c.req.param('root')
     const { groups } = c.req.valid('json')
-    if (!c.var.store.read().cards.some((k) => k.root === root)) return c.json({ error: 'no card uses this root' }, 404)
+    const config = c.var.store.read()
+    if (!config.cards.some((k) => k.root === root)) return c.json({ error: 'no card uses this root' }, 404)
+    // Moving a tag out of a card's groups takes its unit away from that card's rules.
+    const stranded = strandedMeasure({ ...config, tagGroups: { ...config.tagGroups, [root]: { ...config.tagGroups[root], groups } } })
+    if (stranded) return c.json({ error: `card ${stranded} still measures a unit these groups drop`, card: stranded }, 422)
     c.var.store.update((raw) => {
       raw.tagGroups ??= {}
       raw.tagGroups[root] = { ...raw.tagGroups[root], groups }
     })
     return c.body(null, 204)
   })
-  .put('/tag-values/:root', zValidator('json', tagValuesBody), (c) => {
-    const root = c.req.param('root')
-    const { values } = c.req.valid('json')
-    const config = c.var.store.read()
-    if (!config.cards.some((k) => k.root === root)) return c.json({ error: 'no card uses this root' }, 404)
-    const units = new Set(Object.values(values).map((v) => v.unit))
-    const measuring = config.cards.find((k) => {
-      const m = k.rules.back?.measure
-      return k.root === root && m !== undefined && 'unit' in m && !units.has(m.unit)
-    })
-    if (measuring) return c.json({ error: `card ${measuring.id} still measures a unit these values drop` }, 422)
+  .post('/units', zValidator('json', unitBody), (c) => {
+    const { name, unit } = c.req.valid('json')
+    if (name in c.var.store.read().units) return c.json({ error: `there is a unit ${name} already` }, 409)
     c.var.store.update((raw) => {
-      raw.tagGroups ??= {}
-      raw.tagGroups[root] = { ...raw.tagGroups[root], groups: raw.tagGroups[root]?.groups ?? [], values }
+      raw.units = { ...(raw.units as object | undefined), [name]: unit }
+    })
+    return c.body(null, 201)
+  })
+  .put('/tag-units/:tag', zValidator('json', tagUnitBody), (c) => {
+    const tag = c.req.param('tag')
+    const { unit } = c.req.valid('json')
+    const config = c.var.store.read()
+    if (unit !== null && !(unit in config.units)) return c.json({ error: `there is no unit ${unit}` }, 404)
+    const tagUnits = { ...config.tagUnits }
+    if (unit === null) delete tagUnits[tag]
+    // A tag moving to another unit leaves behind what it kept for the old one.
+    else tagUnits[tag] = tagUnits[tag]?.unit === unit ? tagUnits[tag] : { unit }
+    const stranded = strandedMeasure({ ...config, tagUnits })
+    if (stranded) return c.json({ error: `card ${stranded} still measures the unit ${tag} carries`, card: stranded }, 422)
+    c.var.store.update((raw) => {
+      raw.tagUnits = tagUnits
     })
     return c.body(null, 204)
   })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BackupRecord } from './backup.ts'
 import { configSchema } from './config.ts'
-import { convertLegacyConfig, convertLegacyValues } from './legacy.ts'
+import { convertLegacyConfig, convertLegacyValues, legacyValues } from './legacy.ts'
 
 const D = 86400
 const ms = (seconds: number) => seconds * 1000
@@ -143,14 +143,61 @@ describe('convertLegacyValues', () => {
     expect(records[5]).toMatchObject({ tags: ['甜點', '糖果'], facts: { '糖果:顆': { type: 'integer', value: 3 } } })
   })
 
-  it('declares what each tag carries without lending a root its own, drops number facts and amount tags, and stays valid', () => {
+  it('gives each tag that carried a number its unit, lends it to the rest of its group, and stays valid', () => {
     const parsed = configSchema.parse(config)
-    expect(parsed.tagGroups['練習']?.values).toEqual({ 鋼琴: { unit: '分鐘', decimals: 0 }, 吉他: { unit: '分鐘', decimals: 0 } })
-    expect(parsed.tagGroups['體重']?.values).toEqual({ 體重: { unit: 'kg', decimals: 1, pad: 'weight' } })
-    expect(parsed.tagGroups['澆花']).toMatchObject({ groups: [{ tags: [{ label: '多肉' }] }], values: { 澆花: { unit: 'cc', decimals: 0, default: 350 } } })
-    expect(Object.keys(parsed.tagGroups['澆花']?.values ?? {})).toEqual(['澆花'])
+    expect(parsed.units).toEqual({ 分鐘: { decimals: 0, step: 1 }, kg: { decimals: 1, step: 0.1 }, cc: { decimals: 0, step: 1 }, 顆: { decimals: 0, step: 1 } })
+    expect(parsed.tagUnits).toEqual({
+      鋼琴: { unit: '分鐘' },
+      吉他: { unit: '分鐘' },
+      體重: { unit: 'kg', pad: 'weight' },
+      澆花: { unit: 'cc', default: 350 },
+      糖果: { unit: '顆' },
+    })
+    expect(parsed.tagGroups['澆花']).toMatchObject({ groups: [{ tags: [{ label: '多肉' }] }] })
     expect(parsed.tagGroups['甜點']?.groups[0]?.tags).toEqual([{ label: '糖果', emoji: '🍭' }])
     expect(parsed.cards.find((c) => c.id === 'water_plants')?.defaultTags).toEqual([])
     expect(parsed.cards.every((c) => c.facts === undefined)).toBe(true)
+  })
+})
+
+describe('legacyValues', () => {
+  it('keeps the tags a record carried, leaving out the root, and takes no number from a record without one', () => {
+    expect(legacyValues('練習', ['練習', '鋼琴', '視奏'], {})).toEqual({ tags: ['鋼琴', '視奏'], values: [], facts: {} })
+    expect(legacyValues('練習', ['練習'], {})).toEqual({ tags: [], values: [], facts: {} })
+  })
+
+  it('makes a number the root carried the record’s own, and leaves every other on its tag', () => {
+    expect(legacyValues('體重', ['體重', '空腹'], { '體重:kg': 53.5 })).toEqual({
+      tags: ['空腹'],
+      values: [{ tag: null, value: 53.5, unit: 'kg' }],
+      facts: {},
+    })
+    expect(legacyValues('練習', ['練習', '鋼琴', '吉他'], { '鋼琴:分鐘': 20, '吉他:分鐘': 10 })).toEqual({
+      tags: ['鋼琴', '吉他'],
+      values: [
+        { tag: '鋼琴', value: 20, unit: '分鐘' },
+        { tag: '吉他', value: 10, unit: '分鐘' },
+      ],
+      facts: {},
+    })
+  })
+
+  it('reads the record’s own number first, adds a tag a number names, and keeps one number per owner', () => {
+    expect(legacyValues('澆花', ['澆花', '陽台'], { '多肉:次': 2, '澆花:cc': 250, '多肉:桶': 1 })).toEqual({
+      tags: ['陽台', '多肉'],
+      values: [
+        { tag: null, value: 250, unit: 'cc' },
+        { tag: '多肉', value: 2, unit: '次' },
+      ],
+      facts: {},
+    })
+  })
+
+  it('turns a value under no unit into an answer of its own, off the numbers', () => {
+    expect(legacyValues('起床', ['起床'], { 心情: '🙂', '體重:kg': 53 })).toEqual({
+      tags: ['體重'],
+      values: [{ tag: '體重', value: 53, unit: 'kg' }],
+      facts: { 心情: '🙂' },
+    })
   })
 })

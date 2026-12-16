@@ -1,8 +1,14 @@
-import type { ValueInput } from 'server/facts'
 import type { InjectionKey, Ref } from 'vue'
 import type { Attachment } from '../../attachments.ts'
 import type { SheetCard } from '../CheckinSheet.vue'
 import type { SheetPlugin } from './plugins.ts'
+
+/** Whose number the bar at the foot holds: an item, or the card itself when no tag is named. */
+export interface Hand {
+  owner: string | null
+  /** The tag is choosing the unit it carries its number in, in place of its number. */
+  choosing: boolean
+}
 
 /** The record being filled in, and the ways a plugin row may change it. */
 export interface SheetState {
@@ -13,13 +19,22 @@ export interface SheetState {
   /** The tags picked so far; null until the card's own picks have loaded. */
   tags: Readonly<Ref<string[] | null>>
   setTags: (tags: string[]) => void
-  /** The tags that carry a number on this card, as the keypad offers them. */
-  values: Readonly<Ref<ValueInput[]>>
-  /** The number each value tag carries; null when it is left blank. */
-  amounts: Readonly<Ref<Record<string, number | null>>>
-  /** The tag whose number the keypad is setting. */
-  pad: Readonly<Ref<string | null>>
-  openValue: (tag: string) => void
+  /** Whether a tag carries a number on this card. */
+  isItem: (tag: string) => boolean
+  /** The small number under an item: what it carries when picked, else what it last carried, else nothing. */
+  itemText: (tag: string) => string
+  /** The record's own number with its unit, while the card's own tag carries one; null otherwise. */
+  ownText: Readonly<Ref<string | null>>
+  /** Null while the bar is down. */
+  hand: Readonly<Ref<Hand | null>>
+  /** A tap on an item: picks it with its usual number if it was not yet, and puts it in hand. */
+  takeItem: (tag: string) => void
+  /** The cross on an item: takes it off with its number. */
+  clearItem: (tag: string) => void
+  /** A long press on a tag: the bar offers it the units to carry its number in. */
+  chooseUnit: (tag: string) => void
+  /** Puts the record's own number back in hand. */
+  holdOwn: () => void
   note: Ref<string>
   attachments: Ref<Attachment[]>
   /** Whether files are still uploading, which holds the record back from being saved. */

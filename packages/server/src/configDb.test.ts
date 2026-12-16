@@ -25,10 +25,11 @@ const definitions = (): RawConfig => ({
     練習: {
       emoji: '🎼',
       groups: [{ name: '樂器', color: '#3b82f6', tags: [{ label: '鋼琴', emoji: '🎹' }, { label: '吉他', emoji: '' }] }],
-      values: { 鋼琴: { unit: '分鐘', decimals: 0 } },
     },
     出門: { groups: [{ name: '帶著', color: '#10b981', tags: [{ label: '吉他', emoji: '🎸' }] }] },
   },
+  units: { 分鐘: { decimals: 0, step: 5 }, 回: { decimals: 1, step: 0.5 } },
+  tagUnits: { 鋼琴: { unit: '分鐘', default: 20 }, 練習: { unit: '回' } },
   factInputs: { 心情: { kind: 'choice', name: '心情', options: [{ value: '🙂', label: '不錯' }] } },
   tagNotes: { 鋼琴: '只算練習曲' },
 })
@@ -48,7 +49,8 @@ describe('definitions in the database', () => {
     expect(card.rules.find.blocks[0]!.layers[0]![0]).toEqual({ kind: 'tag', op: 'not', tags: ['偷閒'] })
     expect(card.rules.back?.measure).toEqual({ kind: 'total', unit: 'min' })
     expect(config.tagGroups['練習']?.groups[0]?.tags.map((t) => t.label)).toEqual(['彈琴', '吉他'])
-    expect(config.tagGroups['練習']?.values).toEqual({ 彈琴: { unit: 'min', decimals: 0 } })
+    expect(config.units).toEqual({ min: { decimals: 0, step: 5 }, 回: { decimals: 1, step: 0.5 } })
+    expect(config.tagUnits).toEqual({ 彈琴: { unit: 'min', default: 20 }, 練習: { unit: '回' } })
     expect(Object.keys(config.factInputs)).toEqual(['心境'])
     expect(config.tagNotes).toEqual({ 彈琴: '只算練習曲' })
   })

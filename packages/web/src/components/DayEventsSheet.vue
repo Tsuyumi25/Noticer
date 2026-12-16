@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { parseValueKey } from 'server/values'
 import { computed, onMounted, onUnmounted } from 'vue'
 import { api } from '../api.ts'
 import { t } from '../i18n/index.ts'
+import { configQuery } from '../queries.ts'
 import { clock, date as formatDate } from '../time.ts'
+import { recordParts } from '../values.ts'
 import { isDesktop } from '../viewport.ts'
 
-const props = defineProps<{ cardId: string; cardTag: string; date: string }>()
+const props = defineProps<{ cardId: string; date: string }>()
 const emit = defineEmits<{ close: [] }>()
 const centered = isDesktop.value
 
@@ -36,11 +37,12 @@ const { data: inputs } = useQuery({
   },
 })
 
-function factLabel(key: string, value: string | number | boolean): string {
+const { data: config } = useQuery(configQuery)
+
+/** The chosen option of one of the card's questions, in the words its settings give it. */
+function choiceLabel(key: string, value: string): string {
   const choice = inputs.value?.choices.find((i) => i.key === key)
-  if (choice) return `${value} ${choice.options.find((o) => o.value === value)?.label ?? ''}`.trim()
-  const tagged = parseValueKey(key)
-  return tagged ? `${tagged.tag} ${value}${tagged.unit}` : `${key} ${value}`
+  return choice ? `${value} ${choice.options.find((o) => o.value === value)?.label ?? ''}`.trim() : `${key} ${value}`
 }
 
 function onKeydown(e: KeyboardEvent) {
@@ -72,12 +74,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown, true))
                 {{ clock(event.eventAt * 1000) }}<span v-if="event.timeOffset < 0" class="text-amber-500">*</span>
               </time>
               <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex flex-wrap gap-1">
-                  <span v-for="tag in event.tags.filter((x) => x !== cardTag)" :key="tag" class="rounded-full bg-zinc-100 px-2 py-0.5 text-sm">{{ tag }}</span>
+                <div v-if="recordParts(event, config).length" class="flex flex-wrap gap-1">
+                  <span v-for="(part, i) in recordParts(event, config)" :key="i" class="rounded-full bg-zinc-100 px-2 py-0.5 text-sm">{{ part }}</span>
                 </div>
                 <p v-if="event.note" class="text-sm whitespace-pre-wrap text-zinc-700">{{ event.note }}</p>
                 <p v-if="Object.keys(event.facts).length" class="flex flex-wrap gap-x-3 text-sm text-zinc-600">
-                  <span v-for="(value, key) in event.facts" :key="key">{{ factLabel(String(key), value) }}</span>
+                  <span v-for="(value, key) in event.facts" :key="key">{{ choiceLabel(String(key), value) }}</span>
                 </p>
               </div>
             </li>

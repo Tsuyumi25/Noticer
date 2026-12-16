@@ -5,8 +5,8 @@ import { evaluateSleep } from './sleep.ts'
 const H = 3600
 const local = (d: number, h = 12, m = 0) => new Date(2026, 5, d, h, m).getTime() / 1000
 let nextId = 1
-const ev = (eventAt: number, tags: string[], cardId = 'x', facts: EventRecord['facts'] = {}): EventRecord => ({
-  id: nextId++, cardId, eventAt, timeOffset: 0, note: null, tags, facts, attachments: [], versions: [],
+const ev = (eventAt: number, tags: string[], cardId = 'x'): EventRecord => ({
+  id: nextId++, cardId, eventAt, timeOffset: 0, note: null, root: tags[0] ?? null, tags, values: [], facts: {}, attachments: [], versions: [],
 })
 
 describe('evaluateSleep', () => {

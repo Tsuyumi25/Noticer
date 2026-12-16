@@ -3,7 +3,6 @@ import type { DB } from './db.ts'
 import type { EventRecord } from './events.ts'
 import type { DailyState, DailyStrip } from './rules.ts'
 import { mainWakes, SLEEP_CARD, STALE_HOURS, WAKE_CARD } from './sleep.ts'
-import { valueKey } from './values.ts'
 
 export const PRODUCTIVITY_CARD = 'productivity'
 /** Days the card's strip shows, today included. */
@@ -77,9 +76,8 @@ export function dayWindows(dayCut: Productivity['dayCut'], events: EventRecord[]
 }
 
 /** The unit the card's own tag carries its cells in. */
-export function cellsKey(config: Pick<Config, 'tagGroups'>, card: Pick<CardConfig, 'root'>): string | null {
-  const unit = config.tagGroups[card.root]?.values?.[card.root]?.unit
-  return unit === undefined ? null : valueKey(card.root, unit)
+export function cellsUnit(config: Pick<Config, 'tagUnits'>, card: Pick<CardConfig, 'root'>): string | null {
+  return config.tagUnits[card.root]?.unit ?? null
 }
 
 export function denominators(db: DB, cardId: string): Map<string, number> {
@@ -103,19 +101,19 @@ export function forgetDenominators(db: DB, cardId: string) {
 
 /** The day's entries through this card; `except` leaves out the event being edited. */
 export function buildDay(
-  config: Pick<Config, 'tagGroups'>,
+  config: Pick<Config, 'tagUnits'>,
   card: CardConfig,
   events: EventRecord[],
   window: DayWindow,
   denoms: Map<string, number>,
   except?: number,
 ): ProductivityDay {
-  const key = cellsKey(config, card)
+  const unit = cellsUnit(config, card)
   const entries = events
     .filter((e) => e.cardId === card.id && e.id !== except && e.eventAt >= window.start && (window.end === null || e.eventAt < window.end))
     .map((e) => {
-      const cells = key === null ? 0 : e.facts[key]
-      return { id: e.id, cells: typeof cells === 'number' ? cells : 0, tags: e.tags.filter((t) => t !== card.root) }
+      const cells = e.values.find((v) => v.tag === null && v.unit === unit)?.value ?? 0
+      return { id: e.id, cells, tags: e.tags.filter((t) => t !== card.root) }
     })
     .filter((e) => e.cells > 0)
   return { ...window, denom: denoms.get(window.key) ?? settingsOf(card).denom, used: entries.reduce((n, e) => n + e.cells, 0), entries }
@@ -130,7 +128,7 @@ export function bandOf(percent: number, settings: Pick<Productivity, 'green' | '
 }
 
 export function productivityFace(
-  config: Pick<Config, 'tagGroups'>,
+  config: Pick<Config, 'tagUnits'>,
   card: CardConfig,
   events: EventRecord[],
   now: number,

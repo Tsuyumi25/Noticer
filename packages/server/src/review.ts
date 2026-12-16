@@ -1,8 +1,7 @@
 import { rootUnits, type CardConfig, type Config } from './config.ts'
-import type { EventRecord, FactValue } from './events.ts'
+import { valuesIn, type EventRecord } from './events.ts'
 import { bandOf, buildDay, dayWindows, percentOf, PRODUCTIVITY_CARD, settingsOf } from './productivity.ts'
 import { backFind, evaluateDays, matchesFind, type DailyState } from './rules.ts'
-import { valuesIn } from './values.ts'
 
 export function reportCounts(card: CardConfig, event: EventRecord): boolean {
   return matchesFind(backFind(card.rules), card.root, event)
@@ -11,7 +10,7 @@ export function reportCounts(card: CardConfig, event: EventRecord): boolean {
 export interface CalendarDay {
   /** Local date, YYYY-MM-DD. */
   date: string
-  value: FactValue | null
+  value: string | number | null
   /** Change from the previous day that had a value; only for numbers. */
   delta: number | null
   /** `logged` marks a day with events and no rule to judge them. */
@@ -28,12 +27,11 @@ export interface CardCalendar {
 const dateKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-const unitDecimals = (config: Config, card: CardConfig, unit: string) =>
-  Math.max(0, ...Object.values(config.tagGroups[card.root]?.values ?? {}).filter((v) => v.unit === unit).map((v) => v.decimals))
+const unitDecimals = (config: Config, unit: string) => config.units[unit]?.decimals ?? 0
 
 function measuredDecimals(config: Config, card: CardConfig): number | null {
   const measure = card.rules.back?.measure
-  return measure && 'unit' in measure ? unitDecimals(config, card, measure.unit) : null
+  return measure && 'unit' in measure ? unitDecimals(config, measure.unit) : null
 }
 
 /** An unjudged card that takes a number shows the last one recorded each day, such as a weight. */
@@ -74,16 +72,16 @@ export function cardCalendar(config: Config, card: CardConfig, events: EventReco
   const strip = evaluateDays(card.rules, card.root, events, now, days)
   const unit = judged ? null : shownUnit(config, card)
   const choiceFact = (card.facts ?? [])[0]
-  const decimals = unit ? unitDecimals(config, card, unit) : 0
+  const decimals = unit ? unitDecimals(config, unit) : 0
   const lastFact = (list: EventRecord[], key: string) => [...list].reverse().find((e) => e.facts[key] !== undefined)?.facts[key]
-  const lastValue = (list: EventRecord[], u: string) => [...list].reverse().map((e) => valuesIn(e.facts, u)[0]).find((v) => v !== undefined)
+  const lastValue = (list: EventRecord[], u: string) => [...list].reverse().map((e) => valuesIn(e, u)[0]).find((v) => v !== undefined)
 
   let previous: number | null = null
   return {
     card: { id: card.id, name: card.name, emoji: card.emoji, decimals: judged ? measuredDecimals(config, card) : unit ? decimals : null, percent: false },
     days: dates.map((date, i): CalendarDay => {
       const list = byDate.get(date) ?? []
-      let value: FactValue | null = strip ? strip.shown[i]! : list.length || null
+      let value: string | number | null = strip ? strip.shown[i]! : list.length || null
       let state: CalendarDay['state'] = strip ? strip.states[i]! : list.length ? 'logged' : 'none'
       let delta: number | null = null
       if (unit) {

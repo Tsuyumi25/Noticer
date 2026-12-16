@@ -1,9 +1,44 @@
 import { z } from 'zod'
 import type { BackupRecord } from './backup.ts'
-import type { BackRule, FactInput, Filter, Find, NowRule, RawConfig, Rules, ValueSpec, Want } from './config.ts'
+import type { BackRule, FactInput, Filter, Find, NowRule, RawConfig, Rules, TagUnit, Unit, Want } from './config.ts'
+import type { EventValue } from './events.ts'
 import { PURE_CARD } from './pure.ts'
 import { durationBefore } from './rules.ts'
-import { valueKey } from './values.ts'
+
+/** The old app kept a number under `tag:unit`, so a record held its unit even after the tag's settings changed. */
+const valueKey = (tag: string, unit: string) => `${tag}:${unit}`
+
+function parseValueKey(key: string): { tag: string; unit: string } | null {
+  const at = key.lastIndexOf(':')
+  return at > 0 && at < key.length - 1 ? { tag: key.slice(0, at), unit: key.slice(at + 1) } : null
+}
+
+/**
+ * Turns one old record into the tags it carries and the numbers on them: a number the root carried becomes the
+ * record's own, every other goes on its tag; an owner that carried several keeps the first, as a record now holds
+ * one number per owner. Keys with no unit are answers to choices.
+ */
+export function legacyValues(
+  root: string | null,
+  tags: string[],
+  facts: Record<string, number | string>,
+): { tags: string[]; values: EventValue[]; facts: Record<string, string> } {
+  const choices: Record<string, string> = {}
+  const values: EventValue[] = []
+  const picked = [...new Set(tags)].filter((t) => t !== root)
+  for (const [k, value] of Object.entries(facts)) {
+    const key = parseValueKey(k)
+    if (!key || typeof value !== 'number') {
+      choices[k] = String(value)
+      continue
+    }
+    const tag = key.tag === root ? null : key.tag
+    if (values.some((v) => v.tag === tag)) continue
+    if (tag !== null && !picked.includes(tag)) picked.push(tag)
+    values.push({ tag, value, unit: key.unit })
+  }
+  return { tags: picked, values: [...values.filter((v) => v.tag === null), ...values.filter((v) => v.tag !== null)], facts: choices }
+}
 
 const statusSchema = z.enum(['good', 'pending', 'warning', 'danger'])
 
@@ -158,18 +193,21 @@ export function convertLegacyConfig(raw: unknown): RawConfig {
   }
 }
 
+/** How the old app kept a number for one tag: its unit and decimals, with a pinned default and a keypad row. */
+type LegacySpec = Omit<TagUnit, 'unit'> & { unit: string; decimals: number }
+
 /** Number facts the old app kept per card; `root` puts the value on the card's root tag, `tag` on the one other tag the record carries. */
-const LEGACY_NUMBERS: Record<string, { spec: ValueSpec; on: 'root' | 'tag' }> = {
+const LEGACY_NUMBERS: Record<string, { spec: LegacySpec; on: 'root' | 'tag' }> = {
   weight_kg: { spec: { unit: 'kg', decimals: 1, pad: 'weight' }, on: 'root' },
   duration_min: { spec: { unit: '分鐘', decimals: 0 }, on: 'tag' },
 }
 /** Amounts the old app could only store in tag names. */
 const VOLUME_TAG = /^(\d+)cc$/
 const DOSE_TAG = /^(.+) x(\d+)$/
-const VOLUME: ValueSpec = { unit: 'cc', decimals: 0 }
-const DOSE: ValueSpec = { unit: '顆', decimals: 0 }
+const VOLUME: LegacySpec = { unit: 'cc', decimals: 0 }
+const DOSE: LegacySpec = { unit: '顆', decimals: 0 }
 
-/** The old app hard-wired one input component per value; numbers become tag values, a choice becomes a value on a tag of the input's name. */
+/** The old app hard-wired one input component per value; numbers become values on tags, a choice becomes an answer under the input's name. */
 export const LEGACY_INPUTS: Record<string, FactInput> = {
   mood_emoji: {
     kind: 'choice',
@@ -189,8 +227,10 @@ const LEGACY_TEXT = 'mood_text'
 type RawGroups = { name: string; color: string; tags: { label: string; emoji: string }[] }[]
 
 /**
- * Moves numbers into tag values: the old number facts, `350cc` tags (the root carries cc) and `糖果 x3` tags (the tag carries a count).
- * Takes a config already through convertLegacyConfig and the records it goes with.
+ * Moves numbers onto the tags that carried them: the old number facts, `350cc` tags (the root carries cc) and
+ * `糖果 x3` tags (the tag carries a count), and gives every tag that carried a number that number's unit.
+ * Takes a config already through convertLegacyConfig and the records it goes with; the records keep the old
+ * `tag:unit` shape, which importRecords reads into a record's own number and its tags'.
  */
 export function convertLegacyValues(raw: RawConfig, records: BackupRecord[]): { config: RawConfig; records: BackupRecord[] } {
   const config: RawConfig = structuredClone(raw)
@@ -202,10 +242,10 @@ export function convertLegacyValues(raw: RawConfig, records: BackupRecord[]): { 
   const asked = new Set([...Object.keys(config.factInputs ?? {}), ...[...cards.values()].flatMap((c) => c.facts ?? [])])
   config.factInputs = Object.fromEntries(Object.entries(known).filter(([key]) => asked.has(key)).map(([key, input]) => [choiceTag.get(key)!, input]))
   for (const card of cards.values()) if (card.facts) card.facts = card.facts.map((k) => choiceTag.get(k) ?? k)
-  const declare = (root: string, tag: string, spec: ValueSpec) => {
-    const entry = (tagGroups[root] ??= { groups: [] })
-    const values = (entry.values ??= {}) as Record<string, ValueSpec>
-    values[tag] ??= { ...spec }
+  const carried = new Map<string, LegacySpec>()
+  const declare = (root: string, tag: string, spec: LegacySpec) => {
+    tagGroups[root] ??= { groups: [] }
+    if (!carried.has(tag)) carried.set(tag, { ...spec })
   }
 
   for (const card of cards.values()) {
@@ -261,7 +301,6 @@ export function convertLegacyValues(raw: RawConfig, records: BackupRecord[]): { 
       const choice = choiceTag.get(k)
       if (choice) {
         facts[choice] = fact
-        if (!tags.includes(choice)) tags.push(choice)
         continue
       }
       if (k === LEGACY_LABEL) continue
@@ -282,15 +321,23 @@ export function convertLegacyValues(raw: RawConfig, records: BackupRecord[]): { 
     return { ...r, note, tags, facts }
   })
 
-  // A group whose tags carry a number lends it to members never recorded with one; a root's own value is not lent.
+  // Units of one name become one unit, at the most decimals any tag gave it, stepping by its smallest digit; a tag
+  // carries the first unit it was seen with, under whichever root.
+  const units: Record<string, Unit> = {}
+  for (const { unit, decimals } of carried.values()) {
+    const most = Math.max(units[unit]?.decimals ?? 0, decimals)
+    units[unit] = { decimals: most, step: 10 ** -most }
+  }
+  const tagUnits: Record<string, TagUnit> = Object.fromEntries([...carried].map(([tag, { decimals: _decimals, ...kept }]) => [tag, kept]))
+  // A group whose tags carry a number lends its unit to members never recorded with one; a card's own tag lends none.
   for (const [root, entry] of Object.entries(tagGroups)) {
-    const values = entry.values as Record<string, ValueSpec> | undefined
-    if (!values) continue
-    for (const g of entry.groups as RawGroups) {
-      const spec = g.tags.filter((t) => t.label !== root).map((t) => values[t.label]).find(Boolean)
-      if (!spec) continue
-      for (const t of g.tags) if (t.label !== root) values[t.label] ??= { unit: spec.unit, decimals: spec.decimals }
+    for (const g of (entry.groups ?? []) as RawGroups) {
+      const members = g.tags.filter((t) => t.label !== root)
+      const lent = members.map((t) => tagUnits[t.label]).find(Boolean)
+      if (lent) for (const t of members) tagUnits[t.label] ??= { unit: lent.unit }
     }
   }
+  config.units = units
+  config.tagUnits = tagUnits
   return { config, records: converted }
 }

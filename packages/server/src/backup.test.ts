@@ -46,6 +46,7 @@ const records: BackupRecord[] = [
   },
 ]
 
+const roots = new Map(Object.entries({ sleep_end: '作息', weight: '體重', coffee: '喝咖啡' }))
 const dayStart = Date.parse('2026-06-01T00:00:00+08:00') / 1000
 const dayEnd = Date.parse('2026-06-02T00:00:00+08:00') / 1000
 
@@ -55,27 +56,29 @@ async function fetchEvents(db: DB, from: number, to: number) {
 }
 
 describe('record import', () => {
-  it('round-trips records into the half-open day range with offsets, and puts each value on its tag, adding the tag a unitless one names', async () => {
+  it('round-trips records into the half-open day range with offsets, and reads the old values onto their owners', async () => {
     const db = openDb(':memory:')
-    expect(importRecords(db, records)).toBe(3)
+    expect(importRecords(db, records, roots)).toBe(3)
 
     const { body } = await fetchEvents(db, dayStart, dayEnd)
 
     expect(body.map((e) => e.id)).toEqual([10, 11])
-    expect(body[0]).toMatchObject({ tags: ['作息', '起床', '心情'], facts: { 心情: '🙂' } })
+    expect(body[0]).toMatchObject({ root: '作息', tags: ['作息', '起床'], values: [], facts: { 心情: '🙂' } })
     expect(body[1]).toMatchObject({
       eventAt: Date.parse('2026-06-01T08:30:00+08:00') / 1000,
       timeOffset: -1800,
       note: '早上',
-      tags: ['體重', '空腹'],
-      facts: { '體重:kg': 53, '體重:次': 12, 空腹: 1 },
+      root: '體重',
+      tags: ['體重'],
+      values: [{ tag: null, value: 53, unit: 'kg' }],
+      facts: { 空腹: '1' },
     })
   })
 
   it('replaces previous data instead of appending', async () => {
     const db = openDb(':memory:')
-    importRecords(db, records)
-    importRecords(db, records)
+    importRecords(db, records, roots)
+    importRecords(db, records, roots)
 
     const { body } = await fetchEvents(db, dayStart, dayEnd + 86400)
     expect(body).toHaveLength(3)
@@ -83,7 +86,7 @@ describe('record import', () => {
 
   it('rejects a record whose event_at disagrees with created_at + time_offset', () => {
     const db = openDb(':memory:')
-    expect(() => importRecords(db, [{ ...records[1]!, time_offset: 0 }])).toThrow(/event 11/)
+    expect(() => importRecords(db, [{ ...records[1]!, time_offset: 0 }], roots)).toThrow(/event 11/)
   })
 
   it('rejects an empty or inverted range', async () => {

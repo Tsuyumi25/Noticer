@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import { parseValueKey } from 'server/values'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api.ts'
 import { locale, t } from '../i18n/index.ts'
 import { configQuery } from '../queries.ts'
 import { clock, dayKey, dayName } from '../time.ts'
+import { recordParts } from '../values.ts'
 
 const props = defineProps<{ cardId: string; at: number | null }>()
 
@@ -27,7 +27,6 @@ const { data: events } = useQuery({
   },
 })
 const { data: config } = useQuery(configQuery)
-const root = computed(() => config.value?.cards.find((c) => c.id === props.cardId)?.root)
 
 const counts = computed(() => {
   const map = new Map<string, number>()
@@ -65,11 +64,7 @@ const dayEvents = computed(() =>
     .map((e) => ({
       id: e.id,
       time: clock(e.eventAt * 1000),
-      tags: e.tags.filter((tag) => tag !== root.value),
-      values: Object.entries(e.facts).flatMap(([key, value]) => {
-        const parsed = parseValueKey(key)
-        return parsed && typeof value === 'number' ? [`${value}${parsed.unit}`] : []
-      }),
+      parts: recordParts(e, config.value),
       note: e.note,
     })),
 )
@@ -116,8 +111,7 @@ const dayEvents = computed(() =>
       <div v-for="e in dayEvents" :key="e.id" class="border-b border-zinc-200 py-2 last:border-0">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="font-mono text-[13px] font-semibold text-zinc-700">{{ e.time }}</span>
-          <span v-for="tag in e.tags" :key="tag" class="rounded-md bg-white px-1.5 py-0.5 text-xs text-zinc-700">{{ tag }}</span>
-          <span v-for="v in e.values" :key="v" class="font-mono text-xs font-semibold text-indigo-700">{{ v }}</span>
+          <span v-for="(part, i) in e.parts" :key="i" class="rounded-md bg-white px-1.5 py-0.5 text-xs text-zinc-700">{{ part }}</span>
         </div>
         <p v-if="e.note" class="mt-1 text-xs whitespace-pre-wrap text-zinc-500">{{ e.note }}</p>
       </div>

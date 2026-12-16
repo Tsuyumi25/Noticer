@@ -1,36 +1,30 @@
-import type { CardConfig, Config, FactInput, ValueSpec } from './config.ts'
+import type { CardConfig, Config, FactInput, TagUnit, Unit } from './config.ts'
 import type { DB } from './db.ts'
-import { parseValueKey, valueKey } from './values.ts'
-
-export type FactRow = { k: string; type: 'integer' | 'real' | 'text'; value: number | string }
+import type { EventValue } from './events.ts'
+import { rootTags } from './tags.ts'
 
 export type ChoiceInput = FactInput & { key: string }
 
-export type ValueInput = Omit<ValueSpec, 'default'> & {
-  tag: string
-  /** Attached by the card itself, so it is in every event the sheet makes. */
-  auto: boolean
-  /** The default the settings fix, if any. */
-  pinned?: number
-  /** What the sheet puts in: the pinned default, else the usual amount when one keeps coming back, else the latest value. */
-  default: number | null
-  /** Values worth one tap: this tag's own frequent ones first, then other tags' in the same unit. */
-  candidates: number[]
-  /**
-   * Only for the card's own tags, which are in the event from the start: open the keypad at once
-   * when the default went out unchanged less often than it was changed.
-   */
-  open: boolean
-}
+/**
+ * A tag that carries a number, as the sheet offers it: its unit and how that unit is kept, what it starts at when
+ * picked (the pinned default, else the number it last carried) and the amounts worth one tap (its usual ones, else
+ * those of the other tags in its unit).
+ */
+export type ItemInput = Unit &
+  Pick<TagUnit, 'pad'> & {
+    tag: string
+    unit: string
+    default: number | null
+    candidates: number[]
+  }
 
 export interface CardInputs {
-  values: ValueInput[]
+  /** Every tag this card can pick that carries a number, the card's own tag first when it carries one. */
+  items: ItemInput[]
   choices: ChoiceInput[]
 }
 
 const RECENT = 200
-const SETTLED = 30
-const USUAL = 0.3
 
 function byCount(values: number[]): number[] {
   const counts = new Map<number, number>()
@@ -38,67 +32,95 @@ function byCount(values: number[]): number[] {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([v]) => v)
 }
 
-const share = (values: number[], of: number | null) => (values.length ? values.filter((v) => v === of).length / values.length : 0)
+const pushRecent = (map: Map<string, number[]>, key: string, value: number) => {
+  const list = map.get(key) ?? []
+  if (list.length < RECENT) list.push(value)
+  map.set(key, list)
+}
 
+/** What the sheet of this card puts in: the tags it can pick that carry a number, and its questions. */
 export function cardInputs(db: DB, config: Config, card: CardConfig): CardInputs {
-  const root = card.root
-  const specs = Object.entries(config.tagGroups[root]?.values ?? {})
+  const listed = rootTags(db, config, card.root)
+  // A card's own tag may also sit in one of its groups; it is offered once, as the record's own number.
+  const offered = [...new Set([card.root, ...listed.groups.flatMap((g) => g.tags.map((t) => t.label)), ...listed.ungrouped])].filter((tag) => config.tagUnits[tag])
   const rows = db
-    .prepare<[string], { k: string; value: number }>(
-      `SELECT t.name || ':' || u.name AS k, v.value
-       FROM tag_values v JOIN unit_dict u ON u.id = v.unit_id JOIN checkin_tags ct ON ct.id = v.link JOIN tags_dict t ON t.id = ct.tag_id
-       JOIN events e ON e.id = ct.checkin_id
-       WHERE EXISTS (SELECT 1 FROM checkin_tags r JOIN tags_dict rt ON rt.id = r.tag_id WHERE r.checkin_id = e.id AND rt.name = ?)
-       ORDER BY e.event_at DESC, e.id DESC`,
+    .prepare<[string], { tag: string | null; unit: string; value: number }>(
+      `SELECT (SELECT t.name FROM tags_dict t WHERE t.id = v.tag_id) AS tag, u.name AS unit, v.value AS value
+       FROM event_values v JOIN unit_dict u ON u.id = v.unit_id JOIN events e ON e.id = v.event_id JOIN tags_dict rt ON rt.id = e.root_id
+       WHERE rt.name = ?
+       ORDER BY e.event_at DESC, e.id DESC, v.id`,
     )
-    .all(root)
-  const recent = new Map<string, number[]>()
+    .all(card.root)
+
+  /** Each tag's numbers in its own unit, the card's own number under its tag, and every number by unit. */
+  const byTag = new Map<string, number[]>()
+  const byUnit = new Map<string, number[]>()
   for (const r of rows) {
-    if (typeof r.value !== 'number' || !parseValueKey(r.k)) continue
-    const list = recent.get(r.k) ?? []
-    if (list.length < RECENT) list.push(r.value)
-    recent.set(r.k, list)
+    const tag = r.tag ?? card.root
+    if (config.tagUnits[tag]?.unit !== r.unit) continue
+    pushRecent(byTag, tag, r.value)
+    pushRecent(byUnit, r.unit, r.value)
   }
 
-  const values = specs.map(([tag, spec]): ValueInput => {
-    const own = recent.get(valueKey(tag, spec.unit)) ?? []
-    const pool = specs.filter(([t, s]) => t !== tag && s.unit === spec.unit).flatMap(([t, s]) => recent.get(valueKey(t, s.unit)) ?? [])
-    const settled = own.slice(0, SETTLED)
-    const frequent = byCount(own)
-    const usual = own.length === 0 || share(settled, frequent[0] ?? null) >= USUAL
-    const fallback = spec.default ?? (usual ? (frequent[0] ?? byCount(pool)[0] ?? null) : own[0]!)
-    const candidates = usual ? [...new Set([...frequent.slice(0, 4), ...byCount(pool)])].slice(0, 4) : []
-    const { default: pinned, ...rest } = spec
+  const items = offered.map((tag): ItemInput => {
+    const { unit, default: pinned, pad } = config.tagUnits[tag]!
+    const history = byTag.get(tag) ?? []
     return {
-      ...rest,
-      ...(pinned === undefined ? {} : { pinned }),
+      ...config.units[unit]!,
+      ...(pad ? { pad } : {}),
       tag,
-      auto: tag === root,
-      default: fallback,
-      candidates,
-      open: tag === root && (own.length === 0 || share(settled, fallback) < 0.5),
+      unit,
+      default: pinned ?? history[0] ?? null,
+      candidates: byCount(history.length ? history : (byUnit.get(unit) ?? [])).slice(0, 4),
     }
   })
   const choices = (card.facts ?? []).map((key) => ({ ...config.factInputs[key]!, key }))
-  return { values, choices }
+  return { items, choices }
 }
 
-export type FactsResult = { ok: true; rows: FactRow[] } | { ok: false; status: 400 | 422; error: string }
+/** A number as it arrives: on one of the record's tags, or on the record itself when no tag is named. */
+export interface ValueInput {
+  tag?: string
+  value: number
+  unit: string
+}
 
-/** Values come as `tag:unit` keys for tags in the event; choices under the card's fact keys. */
-export function readFacts(config: Config, card: CardConfig, given: Record<string, number | string>, tags: string[]): FactsResult {
-  const specs = config.tagGroups[card.root]?.values ?? {}
+export type ValuesResult = { ok: true; values: EventValue[] } | { ok: false; status: 400; error: string }
+
+/**
+ * Reads a record's numbers: each on a tag the record carries, or on the record itself through the card's own tag, in the
+ * unit that tag carries, at that unit's decimals, one per owner.
+ */
+export function readValues(config: Config, card: CardConfig, tags: string[], given: ValueInput[]): ValuesResult {
+  const values: EventValue[] = []
+  const taken = new Set<string | null>()
+  for (const item of given) {
+    const tag = item.tag === undefined || item.tag === card.root ? null : item.tag.trim()
+    if (tag !== null && !tags.includes(tag)) return { ok: false, status: 400, error: `${tag} carries a number but this record does not carry it` }
+    if (taken.has(tag)) return { ok: false, status: 400, error: tag === null ? 'a record takes one number of its own' : `${tag} takes one number` }
+    taken.add(tag)
+    const owner = tag ?? card.root
+    const unit = config.tagUnits[owner]?.unit
+    if (unit === undefined) return { ok: false, status: 400, error: `${owner} carries no number` }
+    if (unit !== item.unit) return { ok: false, status: 400, error: `${owner} carries its number in ${unit}` }
+    const { decimals } = config.units[unit]!
+    if (item.value < 0 || Number(item.value.toFixed(decimals)) !== item.value) {
+      return { ok: false, status: 400, error: `${unit} takes a non-negative number with at most ${decimals} decimals` }
+    }
+    values.push({ tag, value: item.value, unit })
+  }
+  // The record's own number reads first, as it does everywhere else.
+  return { ok: true, values: [...values.filter((v) => v.tag === null), ...values.filter((v) => v.tag !== null)] }
+}
+
+export type ChoicesResult = { ok: true; facts: Record<string, string> } | { ok: false; status: 400 | 422; error: string }
+
+/** Reads the answers to a card's choices: each key is one of them and each value one of its options. */
+export function readChoices(config: Config, card: CardConfig, given: Record<string, string>): ChoicesResult {
   const choices = card.facts ?? []
-  const rows: FactRow[] = []
-  for (const [k, value] of Object.entries(given)) {
-    if (choices.includes(k)) continue
-    const key = parseValueKey(k)
-    const spec = key ? specs[key.tag] : undefined
-    if (!key || !spec || spec.unit !== key.unit) return { ok: false, status: 400, error: `card ${card.id} takes no value ${k}` }
-    if (!tags.includes(key.tag)) return { ok: false, status: 400, error: `${k} belongs to a tag this event does not carry` }
-    const fits = typeof value === 'number' && value >= 0 && Number(value.toFixed(spec.decimals)) === value
-    if (!fits) return { ok: false, status: 400, error: `${k} must be a non-negative number with at most ${spec.decimals} decimals` }
-    rows.push({ k, type: spec.decimals === 0 ? 'integer' : 'real', value })
+  const facts: Record<string, string> = {}
+  for (const k of Object.keys(given)) {
+    if (!choices.includes(k)) return { ok: false, status: 400, error: `card ${card.id} asks nothing called ${k}` }
   }
   for (const k of choices) {
     const input = config.factInputs[k]!
@@ -108,7 +130,7 @@ export function readFacts(config: Config, card: CardConfig, given: Record<string
       continue
     }
     if (!input.options.some((o) => o.value === value)) return { ok: false, status: 400, error: `${k} is not one of its options` }
-    rows.push({ k, type: 'text', value })
+    facts[k] = value
   }
-  return { ok: true, rows }
+  return { ok: true, facts }
 }

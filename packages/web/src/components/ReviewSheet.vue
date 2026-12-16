@@ -173,7 +173,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       </section>
 
       <RulesSheet v-if="editingRules" :card-id="cardId" :draft="rulesDraft" @close="closeRules" @deleted="leave()" />
-      <DayEventsSheet v-if="selected && data" :card-id="cardId" :card-tag="data.card.name" :date="selected" @close="selected = null" />
+      <DayEventsSheet v-if="selected && data" :card-id="cardId" :date="selected" @close="selected = null" />
     </div>
   </Teleport>
 </template>

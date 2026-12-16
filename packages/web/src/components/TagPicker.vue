@@ -1,30 +1,35 @@
 <script setup lang="ts">
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
-import type { ValueSpec } from 'server/config'
-import type { ValueInput } from 'server/facts'
 import type { CardTags } from 'server/tags'
 import Sortable from 'sortablejs'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '../api.ts'
 import { t } from '../i18n/index.ts'
 import { PALETTE } from '../tagColors.ts'
+import ItemChip from './ItemChip.vue'
 
 const props = defineProps<{
   cardId: string
   editing: boolean
   modelValue: string[] | null
-  /** Tags that carry a number under this card's root, with the number each one has now. */
-  values?: ValueInput[]
-  amounts?: Record<string, number | null>
-  activeValue?: string | null
+  /** Whether a tag carries a number, which makes it an item: a tap hands it to the number bar instead of toggling it. */
+  isItem?: (tag: string) => boolean
+  /** The small number under an item: what it carries when picked, else what it last carried, else nothing. */
+  itemText?: (tag: string) => string
+  /** The tag the number bar is on. */
+  focus?: string | null
 }>()
-const emit = defineEmits<{ 'update:modelValue': [tags: string[]]; value: [tag: string] }>()
+/**
+ * `item`: an item was tapped; whoever holds the numbers picks it and puts it in hand. `clear`: its cross was, to take
+ * it off. `hold`: a tag was pressed long, to choose the unit it carries its number in.
+ */
+const emit = defineEmits<{ 'update:modelValue': [tags: string[]]; item: [tag: string]; clear: [tag: string]; hold: [tag: string] }>()
 
 type TagGroup = CardTags['groups'][number]
 
 /** Container id of the tags outside any group; never a real group name. */
 const UNGROUPED = '__ungrouped__'
-/** Menu container of the card's own tags, which only take a unit. */
+/** Menu container of the card's own tag, which only takes a note here. */
 const AUTO = '__auto__'
 
 const queryClient = useQueryClient()
@@ -67,16 +72,11 @@ const grouped = computed(() => new Set(groups.value.flatMap((g) => g.tags.map((t
 // Older settings also stored hidden tags as "group.label".
 const isHidden = (label: string) => hidden.value.some((h) => h === label || h.endsWith(`.${label}`))
 const shown = (label: string) => label !== data.value?.root && (props.editing || !isHidden(label))
-/** The root the card attaches by itself; only edit mode lists it, to set what number it carries. */
+/** The root the card attaches by itself; only edit mode lists it, to write what it means. */
 const autoTags = computed(() => (data.value ? [data.value.root] : []))
 
-const specOf = computed(() => new Map((props.values ?? []).map((v) => [v.tag, v])))
-/** The number a value chip shows: what was set for a picked tag, otherwise what picking it would set. */
-function amountText(label: string): string {
-  const spec = specOf.value.get(label)!
-  const v = selected.value.has(label) || spec.auto ? props.amounts?.[label] : spec.default
-  return v === null || v === undefined ? '—' : v.toFixed(spec.decimals)
-}
+/** Picking an item is the number bar's business; arranging it is editing as usual. */
+const counts = (label: string) => !props.editing && (props.isItem?.(label) ?? false)
 
 const visibleGroups = computed(() => groups.value.map((g) => ({ ...g, tags: g.tags.filter((t) => shown(t.label)) })))
 const ungrouped = computed(() =>
@@ -96,6 +96,9 @@ async function saveGroups() {
   const res = await api['tag-groups'][':root'].$put({ param: { root }, json: { groups: groups.value } })
   if (!res.ok) error.value = t('tags.saveGroupsFailed', { status: res.status })
   await queryClient.invalidateQueries({ queryKey: ['cardTags'] })
+  // A tag that joins or leaves a card's groups changes the numbers its sheet offers and its rules may measure.
+  await queryClient.invalidateQueries({ queryKey: ['cardInputs'] })
+  await queryClient.invalidateQueries({ queryKey: ['config'] })
 }
 
 async function saveSettings() {
@@ -174,8 +177,40 @@ function toggle(label: string) {
 let justDragged = false
 function onChipClick(label: string, container: string) {
   if (justDragged) return
+  if (pressed) {
+    pressed = false
+    return
+  }
   if (props.editing) menu.value = { label, container }
+  else if (counts(label)) emit('item', label)
   else toggle(label)
+}
+
+// ---------- long press ----------
+const PRESS_MS = 500
+let press: { x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null
+/** A long press just fired, so the click its release may still send is no tap. */
+let pressed = false
+function pressStart(label: string, e: PointerEvent) {
+  pressed = false
+  pressEnd()
+  if (props.editing) return
+  press = {
+    x: e.clientX,
+    y: e.clientY,
+    timer: setTimeout(() => {
+      press = null
+      pressed = true
+      emit('hold', label)
+    }, PRESS_MS),
+  }
+}
+function pressMove(e: PointerEvent) {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) pressEnd()
+}
+function pressEnd() {
+  if (press) clearTimeout(press.timer)
+  press = null
 }
 
 // ---------- sheets ----------
@@ -217,7 +252,9 @@ function addCustom(container: string) {
         saveGroups()
       }
     }
-    if (!props.editing && !selected.value.has(label)) toggle(label)
+    if (props.editing || selected.value.has(label)) return
+    if (counts(label)) emit('item', label)
+    else toggle(label)
   })
 }
 
@@ -253,42 +290,6 @@ async function saveNote() {
   const res = await api['tag-notes'][':tag'].$put({ param: { tag: sheet.tag }, json: { note: text } })
   if (!res.ok) error.value = t('tags.saveNoteFailed', { status: res.status })
   await queryClient.invalidateQueries({ queryKey: ['cardTags'] })
-}
-
-// ---------- values ----------
-const unitSheet = ref<{ tag: string; unit: string; decimals: number } | null>(null)
-
-function openUnit(tag: string) {
-  const spec = specOf.value.get(tag)
-  unitSheet.value = { tag, unit: spec?.unit ?? '', decimals: spec?.decimals ?? 0 }
-}
-
-async function saveValues(tag: string, spec: ValueSpec | null) {
-  error.value = ''
-  const root = data.value?.root
-  if (!root) return
-  const values: Record<string, ValueSpec> = {}
-  for (const v of props.values ?? []) {
-    values[v.tag] = { unit: v.unit, decimals: v.decimals, ...(v.pinned === undefined ? {} : { default: v.pinned }), ...(v.pad ? { pad: v.pad } : {}) }
-  }
-  if (spec) values[tag] = spec
-  else delete values[tag]
-  const res = await api['tag-values'][':root'].$put({ param: { root }, json: { values } })
-  if (!res.ok) error.value = t('tags.saveValuesFailed', { status: res.status })
-  await queryClient.invalidateQueries({ queryKey: ['cardInputs'] })
-}
-
-function confirmUnit() {
-  const u = unitSheet.value
-  if (!u || !u.unit.trim() || u.unit.includes(':')) return
-  const kept = specOf.value.get(u.tag)
-  saveValues(u.tag, {
-    unit: u.unit.trim(),
-    decimals: u.decimals,
-    ...(kept?.pinned === undefined ? {} : { default: kept.pinned }),
-    ...(kept?.pad ? { pad: kept.pad } : {}),
-  })
-  unitSheet.value = null
 }
 
 defineExpose({ addGroup })
@@ -344,6 +345,7 @@ watch(
 onBeforeUnmount(() => {
   destroySortables()
   clearTimeout(movingTimer)
+  pressEnd()
 })
 </script>
 
@@ -353,9 +355,7 @@ onBeforeUnmount(() => {
     <section v-if="editing && autoTags.length" class="group">
       <div class="ghead"><h4 class="gtitle" style="border-left-color: var(--color-gray-400)">{{ t('tags.auto') }}</h4></div>
       <div class="chips">
-        <button v-for="label in autoTags" :key="label" class="chip" @click="menu = { label, container: AUTO }">
-          {{ label }}<span v-if="specOf.get(label)" class="text-zinc-400">{{ specOf.get(label)!.unit }}</span>
-        </button>
+        <button v-for="label in autoTags" :key="label" class="chip" @click="menu = { label, container: AUTO }">{{ label }}</button>
       </div>
     </section>
     <TransitionGroup tag="div" move-class="group-move">
@@ -374,24 +374,35 @@ onBeforeUnmount(() => {
           </template>
         </div>
         <div class="chips" :data-container="g.name">
-          <template v-for="t in g.tags" :key="t.label">
-            <span
-              v-if="!editing && specOf.has(t.label)"
-              class="vchip"
-              :class="{ on: selected.has(t.label), active: activeValue === t.label }"
-              :data-tag="t.label"
-            >
-              <button class="vname" @click="onChipClick(t.label, g.name)"><span v-if="t.emoji" class="emoji">{{ t.emoji }}</span>{{ t.label }}</button>
-              <button class="vamount" @click="emit('value', t.label)">{{ amountText(t.label) }}</button>
-            </span>
+          <template v-for="item in g.tags" :key="item.label">
+            <ItemChip
+              v-if="counts(item.label)"
+              :label="item.label"
+              :emoji="item.emoji"
+              :picked="selected.has(item.label)"
+              :held="focus === item.label"
+              :text="itemText?.(item.label) ?? ''"
+              @tap="onChipClick(item.label, g.name)"
+              @clear="emit('clear', item.label)"
+              @pointerdown="pressStart(item.label, $event)"
+              @pointermove="pressMove"
+              @pointerup="pressEnd"
+              @pointercancel="pressEnd"
+              @contextmenu.prevent
+            />
             <button
               v-else
               class="chip"
-              :class="editing ? { on: defaults.includes(t.label), hid: isHidden(t.label) } : { on: selected.has(t.label) }"
-              :data-tag="t.label"
-              @click="onChipClick(t.label, g.name)"
+              :class="editing ? { on: defaults.includes(item.label), hid: isHidden(item.label) } : { on: selected.has(item.label) }"
+              :data-tag="item.label"
+              @click="onChipClick(item.label, g.name)"
+              @pointerdown="pressStart(item.label, $event)"
+              @pointermove="pressMove"
+              @pointerup="pressEnd"
+              @pointercancel="pressEnd"
+              @contextmenu="!editing && $event.preventDefault()"
             >
-              <span v-if="t.emoji" class="emoji">{{ t.emoji }}</span>{{ t.label }}
+              <span v-if="item.emoji" class="emoji">{{ item.emoji }}</span>{{ item.label }}
             </button>
           </template>
           <button class="chip add" @click="addCustom(g.name)">{{ t('tags.custom') }}</button>
@@ -402,16 +413,31 @@ onBeforeUnmount(() => {
       <div class="ghead"><h4 class="gtitle" style="border-left-color: var(--color-gray-400)">{{ t('tags.ungrouped') }}</h4></div>
       <div class="chips" :data-container="UNGROUPED">
         <template v-for="label in ungrouped" :key="label">
-          <span v-if="!editing && specOf.has(label)" class="vchip" :class="{ on: selected.has(label), active: activeValue === label }" :data-tag="label">
-            <button class="vname" @click="onChipClick(label, UNGROUPED)">{{ label }}</button>
-            <button class="vamount" @click="emit('value', label)">{{ amountText(label) }}</button>
-          </span>
+          <ItemChip
+            v-if="counts(label)"
+            :label="label"
+            :picked="selected.has(label)"
+            :held="focus === label"
+            :text="itemText?.(label) ?? ''"
+            @tap="onChipClick(label, UNGROUPED)"
+            @clear="emit('clear', label)"
+            @pointerdown="pressStart(label, $event)"
+            @pointermove="pressMove"
+            @pointerup="pressEnd"
+            @pointercancel="pressEnd"
+            @contextmenu.prevent
+          />
           <button
             v-else
             class="chip"
             :class="editing ? { on: defaults.includes(label), hid: isHidden(label) } : { on: selected.has(label) }"
             :data-tag="label"
             @click="onChipClick(label, UNGROUPED)"
+            @pointerdown="pressStart(label, $event)"
+            @pointermove="pressMove"
+            @pointerup="pressEnd"
+            @pointercancel="pressEnd"
+            @contextmenu="!editing && $event.preventDefault()"
           >
             {{ label }}
           </button>
@@ -432,9 +458,6 @@ onBeforeUnmount(() => {
             <button class="item" @click="toggleHidden(menu.label); menu = null">{{ isHidden(menu.label) ? t('tags.unhide') : t('tags.hide') }}</button>
           </template>
           <button class="item" @click="noteSheet = { tag: menu.label, text: notes[menu.label] ?? '' }; menu = null">{{ t('tags.note') }}</button>
-          <button class="item" @click="openUnit(menu.label); menu = null">
-            {{ t('tags.unit') }}<span class="ml-auto text-zinc-500">{{ specOf.get(menu.label)?.unit ?? '' }}</span>
-          </button>
           <button class="close" @click="menu = null">{{ t('common.cancel') }}</button>
         </div>
       </div>
@@ -465,19 +488,6 @@ onBeforeUnmount(() => {
           <p v-if="promptError" class="mt-1 text-sm text-red-600">{{ promptError }}</p>
           <button type="submit" class="close primary">{{ t('common.ok') }}</button>
           <button type="button" class="close" @click="prompt = null">{{ t('common.cancel') }}</button>
-        </form>
-      </div>
-      <div v-if="unitSheet" class="layer" @click.self="unitSheet = null">
-        <form class="bs" @submit.prevent="confirmUnit">
-          <p class="bs-title">{{ t('tags.unitFor', { tag: unitSheet.tag }) }}</p>
-          <input v-model="unitSheet.unit" v-focus class="input" />
-          <p class="mt-3 mb-1.5 text-sm text-zinc-500">{{ t('tags.decimals') }}</p>
-          <div class="seg">
-            <button v-for="d in [0, 1, 2]" :key="d" type="button" :class="{ on: unitSheet.decimals === d }" @click="unitSheet.decimals = d">{{ d }}</button>
-          </div>
-          <button type="submit" class="close primary">{{ t('common.ok') }}</button>
-          <button v-if="specOf.has(unitSheet.tag)" type="button" class="close danger" @click="saveValues(unitSheet.tag, null); unitSheet = null">{{ t('tags.noValue') }}</button>
-          <button type="button" class="close" @click="unitSheet = null">{{ t('common.cancel') }}</button>
         </form>
       </div>
     </Teleport>
@@ -630,78 +640,6 @@ onBeforeUnmount(() => {
 .close.primary {
   background: var(--color-indigo-600);
   color: var(--color-white);
-}
-.close.danger {
-  color: var(--color-red-600);
-}
-.vchip {
-  display: inline-flex;
-  align-items: stretch;
-  border: 2px solid var(--color-gray-200);
-  border-radius: 12px;
-  background: var(--color-white);
-  color: var(--color-gray-700);
-  font-size: 0.9rem;
-  font-weight: 500;
-  overflow: hidden;
-}
-.vchip .vname {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 10px 8px 12px;
-}
-.vchip .vamount {
-  position: relative;
-  min-width: 44px;
-  padding: 8px 10px;
-  border-left: 1px solid var(--color-gray-200);
-  background: var(--color-slate-50);
-  color: var(--color-zinc-400);
-  font-variant-numeric: tabular-nums;
-}
-.vchip .vname::after,
-.vchip .vamount::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
-}
-.vchip.on {
-  border-color: var(--color-brand);
-  background: var(--color-brand);
-  color: var(--color-white);
-}
-.vchip.on .vamount {
-  border-left-color: rgb(255 255 255 / 0.35);
-  background: var(--color-brand-strong);
-  color: var(--color-white);
-  font-weight: 700;
-}
-.vchip.active {
-  outline: 2px solid var(--color-indigo-900);
-  outline-offset: 1px;
-}
-.vchip .emoji {
-  font-size: 1.2rem;
-  line-height: 1;
-}
-.seg {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 8px;
-}
-.seg button {
-  height: 44px;
-  border: 1px solid var(--color-gray-200);
-  border-radius: 10px;
-}
-.seg button.on {
-  border-color: var(--color-indigo-400);
-  background: var(--color-indigo-50);
-  color: var(--color-indigo-800);
-  font-weight: 600;
 }
 .note-input {
   width: 100%;
