@@ -24,7 +24,9 @@ watch(() => route.path, dismissUndo)
       :class="
         isDesktop
           ? 'bottom-4 left-1/2 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2'
-          : ['bottom-[calc(72px+env(safe-area-inset-bottom))]', cornerShown ? 'right-[84px] left-3' : 'inset-x-3']
+          : cornerShown
+            ? 'right-[84px] bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 min-h-14'
+            : 'inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))]'
       "
     >
       <span class="min-w-0 flex-1">{{ undoable.message }}</span>
