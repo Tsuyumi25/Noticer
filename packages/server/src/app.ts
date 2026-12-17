@@ -147,6 +147,7 @@ const tagSettingsBody = z.object({ hiddenTags: z.array(z.string()), defaultTags:
 const timerStartBody = z.object({ cardId: z.string(), tags: z.array(z.string()), startedAt: z.number().int().optional() })
 const timerMoveBody = z.object({ startedAt: z.number().int() })
 const timerStopBody = z.object({ seconds: z.number().int().min(0), endedAt: z.number().int() })
+const timerCardsBody = z.object({ hidden: z.array(z.string()) })
 /** How a card arranges its record screen, with the questions it asks on it. */
 const sheetBody = z.object({ sheet: sheetSchema, facts: z.array(z.string()) })
 
@@ -416,6 +417,7 @@ const api = new Hono<Env>()
       c.var.store.update((raw) => {
         raw.cards = raw.cards.filter((k) => k.id !== cardId)
         if (pinned) raw.layout = { ...config.layout, pins }
+        if (config.timer.hiddenCards.includes(cardId)) raw.timer = { ...config.timer, hiddenCards: config.timer.hiddenCards.filter((id) => id !== cardId) }
       })
       return changes
     })()
@@ -590,6 +592,16 @@ const api = new Hono<Env>()
     return c.body(null, 204)
   })
   .delete('/timer', (c) => (clearTimer(c.var.db) ? c.body(null, 204) : c.json({ error: 'no timer is running' }, 404)))
+  .put('/timer/cards', zValidator('json', timerCardsBody), (c) => {
+    const config = c.var.store.read()
+    const hidden = [...new Set(c.req.valid('json').hidden)]
+    const unknown = hidden.filter((id) => !config.cards.some((k) => k.id === id))
+    if (unknown.length) return c.json({ error: `unknown cards ${unknown.join(', ')}` }, 404)
+    c.var.store.update((raw) => {
+      raw.timer = { ...config.timer, hiddenCards: hidden }
+    })
+    return c.body(null, 204)
+  })
   .post('/timer/stop', zValidator('json', timerStopBody), (c) => {
     const { seconds, endedAt } = c.req.valid('json')
     const config = c.var.store.read()

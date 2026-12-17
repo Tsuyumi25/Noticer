@@ -193,6 +193,10 @@ export const appearanceSchema = z.object({
 })
 
 const defaultAppearance: z.infer<typeof appearanceSchema> = { palette: 'indigo', indicator: 'color', cardLayout: 'two', statusWord: 'corner' }
+
+/** `hiddenCards`: the cards the timer leaves out of the ones it offers to time. */
+export const timerSchema = z.object({ hiddenCards: z.array(z.string()).default([]) })
+
 export const configSchema = z
   .object({
     cards: z.array(cardSchema),
@@ -208,6 +212,7 @@ export const configSchema = z
     strip: stripSchema.default(defaultStrip),
     mcp: mcpSchema.default(defaultMcp),
     appearance: appearanceSchema.default(defaultAppearance),
+    timer: timerSchema.default({ hiddenCards: [] }),
   })
   .superRefine((config, ctx) => {
     for (const [tag, { unit }] of Object.entries(config.tagUnits)) {
@@ -275,6 +280,7 @@ export const emptyConfig: Config = {
   strip: defaultStrip,
   mcp: defaultMcp,
   appearance: defaultAppearance,
+  timer: { hiddenCards: [] },
 }
 
 /** The definitions as edited: card entries keep fields this app does not model yet (memo…). */

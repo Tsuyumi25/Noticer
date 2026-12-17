@@ -750,4 +750,14 @@ describe('the timer', () => {
     expect((await (await send('GET', '/api/timer')).json()).running).toBeNull()
     expect(allEvents(db)).toEqual([])
   })
+
+  it('keeps the cards the timer leaves out, refuses an unknown one, and forgets a deleted card', async () => {
+    const { store, send } = setup()
+    expect(store.read().timer.hiddenCards).toEqual([])
+    expect((await send('PUT', '/api/timer/cards', { hidden: ['weight', 'sunscreen', 'weight'] })).status).toBe(204)
+    expect((await send('PUT', '/api/timer/cards', { hidden: ['weight', 'nowhere'] })).status).toBe(404)
+    expect(store.read().timer.hiddenCards).toEqual(['weight', 'sunscreen'])
+    await send('DELETE', '/api/cards/sunscreen')
+    expect(store.read().timer.hiddenCards).toEqual(['weight'])
+  })
 })

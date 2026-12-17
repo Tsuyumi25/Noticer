@@ -8,6 +8,7 @@ export default {
   'nav.timer': 'タイマー',
   'timer.minutes': '分',
   'timer.start': '計測開始',
+  'timer.cards': '表示するカード',
   'timer.since': '{time} から',
   'timer.stop': '停止',
   'timer.earlier': '開始を {n} 分前に',

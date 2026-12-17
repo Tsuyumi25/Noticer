@@ -8,6 +8,7 @@ export default {
   'nav.timer': 'Timer',
   'timer.minutes': 'min',
   'timer.start': 'Start timer',
+  'timer.cards': 'Cards to show',
   'timer.since': 'Since {time}',
   'timer.stop': 'Stop',
   'timer.earlier': 'Started {n} min earlier',

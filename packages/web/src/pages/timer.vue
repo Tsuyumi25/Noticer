@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { ChevronLeft, Minus, Play, Plus, Square } from 'lucide-vue-next'
+import { ChevronLeft, Eye, EyeOff, Minus, Play, Plus, SlidersHorizontal, Square } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { PRODUCTIVITY_CARD } from 'server/productivity'
 import { api } from '../api.ts'
 import ValuePad from '../components/ValuePad.vue'
 import { refetchAfterEventWrite } from '../eventWrites.ts'
 import { t } from '../i18n/index.ts'
+import { configQuery } from '../queries.ts'
 import { clock } from '../time.ts'
 import { clockText, useTimer } from '../timer.ts'
 import { offerUndo } from '../undo.ts'
@@ -17,6 +18,7 @@ const EARLIER_S = 300
 
 const queryClient = useQueryClient()
 const { running, elapsed } = useTimer()
+const { data: config } = useQuery(configQuery)
 const { data: cards } = useQuery({
   queryKey: ['cards'],
   queryFn: async () => {
@@ -27,6 +29,31 @@ const { data: cards } = useQuery({
 })
 const timeable = computed(() => (cards.value ?? []).filter((c) => !c.builtin && c.id !== PRODUCTIVITY_CARD))
 const cardOf = (id: string) => cards.value?.find((c) => c.id === id)
+
+// ---------- which cards the timer offers ----------
+const choosingCards = ref(false)
+const hiddenCards = computed(() => new Set(config.value?.timer.hiddenCards ?? []))
+const shownCards = computed(() => timeable.value.filter((c) => !hiddenCards.value.has(c.id)))
+/** Saves go one after another, so quick taps land in the order they were made; the grid itself changes at once. */
+let saving = Promise.resolve()
+function toggleCard(id: string) {
+  const hidden = new Set(hiddenCards.value)
+  if (hidden.has(id)) hidden.delete(id)
+  else hidden.add(id)
+  const list = timeable.value.map((c) => c.id).filter((k) => hidden.has(k))
+  queryClient.setQueryData(configQuery.queryKey, (old: typeof config.value) => old && { ...old, timer: { ...old.timer, hiddenCards: list } })
+  saving = saving
+    .then(async () => {
+      const res = await api.timer.cards.$put({ json: { hidden: list } })
+      if (!res.ok) throw new Error(`timer cards: ${res.status}`)
+    })
+    .catch(() => queryClient.invalidateQueries({ queryKey: ['config'] }))
+}
+async function doneChoosing() {
+  choosingCards.value = false
+  await saving
+  await queryClient.invalidateQueries({ queryKey: ['config'] })
+}
 /** What a timer times, as one line: the card, then the tags picked for it. */
 const whatOf = (r: { cardId: string; tags: string[] }) => [cardOf(r.cardId)?.name ?? r.cardId, ...r.tags].join(' · ')
 
@@ -177,10 +204,27 @@ const drop = useMutation({
 
     <template v-else>
       <div class="flex h-14 items-center">
-        <h1 class="text-lg font-semibold">{{ t('nav.timer') }}</h1>
+        <h1 class="flex-1 text-lg font-semibold">{{ t('nav.timer') }}</h1>
+        <button v-if="choosingCards" class="h-11 rounded-lg px-3 font-semibold text-indigo-600" @click="doneChoosing">{{ t('common.done') }}</button>
+        <button v-else class="-mr-2 flex h-11 w-11 items-center justify-center text-zinc-500" :aria-label="t('timer.cards')" @click="choosingCards = true">
+          <SlidersHorizontal :size="20" />
+        </button>
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <button v-for="c in timeable" :key="c.id" class="tile" @click="pickCard(c.id)">
+      <div v-if="choosingCards" class="grid grid-cols-3 gap-2">
+        <button
+          v-for="c in timeable"
+          :key="c.id"
+          class="tile relative"
+          :class="{ off: hiddenCards.has(c.id) }"
+          :aria-pressed="!hiddenCards.has(c.id)"
+          @click="toggleCard(c.id)"
+        >
+          <component :is="hiddenCards.has(c.id) ? EyeOff : Eye" :size="16" class="absolute top-2 right-2" />
+          <span class="text-2xl">{{ c.emoji }}</span><span class="truncate text-sm">{{ c.name }}</span>
+        </button>
+      </div>
+      <div v-else class="grid grid-cols-3 gap-2">
+        <button v-for="c in shownCards" :key="c.id" class="tile" @click="pickCard(c.id)">
           <span class="text-2xl">{{ c.emoji }}</span><span class="truncate text-sm">{{ c.name }}</span>
         </button>
       </div>
@@ -270,6 +314,14 @@ const drop = useMutation({
   border: 2px solid var(--color-gray-200);
   border-radius: 16px;
   background: var(--color-white);
+}
+.tile.off {
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-zinc-400);
+}
+.tile.off > span {
+  opacity: 0.45;
 }
 .key {
   display: flex;

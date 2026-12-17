@@ -7,6 +7,7 @@ export default {
   'nav.timer': '計時',
   'timer.minutes': '分鐘',
   'timer.start': '開始計時',
+  'timer.cards': '顯示哪些卡片',
   'timer.since': '從 {time} 開始',
   'timer.stop': '停',
   'timer.earlier': '開始往前 {n} 分',
