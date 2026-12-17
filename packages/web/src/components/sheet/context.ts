@@ -14,6 +14,8 @@ export interface SheetState {
   happenedAt: Ref<number | null>
   /** How the time reads on this screen. */
   timeLabel: Readonly<Ref<string>>
+  /** How long a timed record lasted, in minutes; null for one without a duration. */
+  durationText: Readonly<Ref<string | null>>
   /** The tags picked so far; null until the card's own picks have loaded. */
   tags: Readonly<Ref<string[] | null>>
   setTags: (tags: string[]) => void

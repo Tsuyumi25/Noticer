@@ -11,7 +11,7 @@ const amount = (tag: string | null, value: number, unit: string): EventValue => 
 const ev = (eventAt: number, tags: string[], values: EventValue[] = []): EventRecord => {
   const root = tags[0] ?? null
   const picked = tags.slice(1)
-  return { id: nextId++, cardId: 'x', eventAt, timeOffset: 0, note: null, root, tags: tagsOf({ root, tags: picked }), values, facts: {}, attachments: [], versions: [] }
+  return { id: nextId++, cardId: 'x', eventAt, timeOffset: 0, note: null, root, tags: tagsOf({ root, tags: picked }), values, duration: null, facts: {}, attachments: [], versions: [] }
 }
 const all: Find = { match: 'all', blocks: [] }
 type Row = Find['blocks'][number]['layers'][number][number]
@@ -155,6 +155,16 @@ describe('evaluateDays', () => {
     const last = evaluateDays(rules({ span: 'day', measure: { kind: 'last', unit: 'kg' }, want: { kind: 'off' } }), '體重', weights, now)
     expect(last?.values.slice(-2)).toEqual([53.6, null])
     expect(last?.states.slice(-2)).toEqual(['logged', 'none'])
+  })
+
+  it('adds up how long timed records lasted, in whole minutes, apart from the numbers in a time unit', () => {
+    const events = [
+      { ...ev(local(20, 8), ['練習', '鋼琴']), duration: 610 },
+      { ...ev(local(20, 9), ['練習'], [amount(null, 30, '分鐘')]), duration: 905 },
+      ev(local(20, 10), ['練習', '鋼琴'], [amount('鋼琴', 15, '分鐘')]),
+    ]
+    const timed = evaluateDays(rules({ span: 'day', measure: { kind: 'duration' }, want: { kind: 'atLeast', n: 20 } }), '練習', events, now)
+    expect(timed?.values.slice(-1)).toEqual([25])
   })
 
   it('uses the looking-back find when it has one, and nothing without a back rule', () => {

@@ -4,7 +4,7 @@ import { CircleQuestionMark } from 'lucide-vue-next'
 import type { CardConfig } from 'server/config'
 import type { EventRecord } from 'server/events'
 import { PURE_CARD } from 'server/pure'
-import { amountText, unitDecimals } from '../values.ts'
+import { amountText, durationText, unitDecimals } from '../values.ts'
 import { computed, ref } from 'vue'
 import { isVideo, isVisual, previewUrl } from '../attachments.ts'
 import { t } from '../i18n/index.ts'
@@ -30,8 +30,9 @@ const tags = computed(() =>
 )
 
 type Chip = { key: string; name: string; amount: string }
-/** The record's own number alone, then each tag with the number on it, then the choices the card asked. */
+/** How long it lasted, then the record's own number alone, then each tag with the number on it, then the choices the card asked. */
 const chips = computed(() => {
+  const timed: Chip[] = props.event.duration === null ? [] : [{ key: 'duration', name: '', amount: durationText(props.event.duration) }]
   const numbers = props.event.values.map((v): Chip => ({
     key: `value-${v.tag ?? ''}`,
     name: v.tag ?? '',
@@ -43,7 +44,7 @@ const chips = computed(() => {
     const label = input.options.find((o) => o.value === value)?.label
     return [{ key, name: input.name, amount: label ? `${value} ${label}` : value }]
   })
-  return [...numbers, ...choices]
+  return [...timed, ...numbers, ...choices]
 })
 
 const color = computed(() => tags.value.find((tag) => tag.color)?.color ?? (card.value && config.value ? cardColor(config.value, card.value) : '#a1a1aa'))

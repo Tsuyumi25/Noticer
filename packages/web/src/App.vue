@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from '@tanstack/vue-query'
-import { BookOpen, House, Plus, Settings, Settings2 } from 'lucide-vue-next'
+import { BookOpen, House, Plus, Settings, Settings2, Timer } from 'lucide-vue-next'
 import { ref, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppearance } from './appearance.ts'
@@ -11,15 +11,20 @@ import { t, type MessageKey } from './i18n/index.ts'
 import { conflictsQuery } from './queries.ts'
 import { dayKey, parseDayKey, sameTimeOn } from './time.ts'
 import { useReopenable } from './undo.ts'
+import { clockText, useTimer } from './timer.ts'
 import { isDesktop } from './viewport.ts'
 
 const { data: conflicts } = useQuery(conflictsQuery)
 useAppearance()
+const { running: timing, elapsed } = useTimer()
+/** A tab's words; the timer's tab shows the time while it runs. */
+const tabText = (tab: Tab) => (tab.to === '/timer' && timing.value ? clockText(elapsed.value) : t(tab.label))
 
 type Tab = { to: string; icon: Component; label: MessageKey }
 const tabs: Tab[] = [
   { to: '/', icon: House, label: 'nav.home' },
   { to: '/journal', icon: BookOpen, label: 'nav.journal' },
+  { to: '/timer', icon: Timer, label: 'nav.timer' },
   { to: '/settings', icon: Settings, label: 'nav.settings' },
 ]
 const { target: quickNote, draft: quickNoteDraft, close: closeQuickNote } = useReopenable<true, QuickNoteDraft>()
@@ -55,7 +60,7 @@ function openQuickNote() {
             {{ conflicts.length }}
           </span>
         </span>
-        {{ t(tab.label) }}
+        <span :class="{ 'text-indigo-700 tabular-nums': tab.to === '/timer' && timing }">{{ tabText(tab) }}</span>
       </RouterLink>
       <span class="flex-1" />
       <button
@@ -95,7 +100,7 @@ function openQuickNote() {
           {{ conflicts.length }}
         </span>
       </span>
-      {{ t(tab.label) }}
+      <span :class="{ 'font-semibold text-indigo-600 tabular-nums': tab.to === '/timer' && timing }">{{ tabText(tab) }}</span>
     </RouterLink>
     <span class="my-3 w-px shrink-0 bg-zinc-200" />
     <div class="flex h-16 shrink-0 items-center px-4">

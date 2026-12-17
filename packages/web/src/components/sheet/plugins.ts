@@ -1,17 +1,18 @@
 import type { CardConfig, FactInput } from 'server/config'
 import { HIDEABLE_PLUGINS } from 'server/config'
 import type { ChoiceInput } from 'server/facts'
-import { Clock, ListChecks, NotebookPen, Paperclip, Tag } from 'lucide-vue-next'
+import { Clock, ListChecks, NotebookPen, Paperclip, Tag, Timer } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { t } from '../../i18n/index.ts'
 import AttachmentsRow from './AttachmentsRow.vue'
+import DurationRow from './DurationRow.vue'
 import ChoiceRow from './ChoiceRow.vue'
 import NoteRow from './NoteRow.vue'
 import TagsRow from './TagsRow.vue'
 import TimeRow from './TimeRow.vue'
 
-/** What a tap on a plugin's row opens: an editor as tall as the screen, or nothing when the row is where it is answered. */
-export type PluginEditor = 'full' | 'inline'
+/** What a tap on a plugin's row opens: an editor as tall as the screen, a keypad, or nothing when the row is where it is answered. */
+export type PluginEditor = 'full' | 'pad' | 'inline'
 
 /**
  * One input plugin of the record screen. The row component decides how tall its line is and draws everything right of
@@ -47,10 +48,14 @@ function arrange<T extends { id: string }>(list: T[], order: string[] | undefine
   return [...placed, ...left.values()]
 }
 
-/** The plugins this card draws, in its own order: each question it asks is a plugin, and what it switched off is left out. */
-export function sheetPlugins({ choices, sheet }: { choices: ChoiceInput[]; sheet?: SheetSettings }): SheetPlugin[] {
+/**
+ * The plugins this card draws, in its own order: each question it asks is a plugin, and what it switched off is left out.
+ * A record a timer made also shows how long it lasted.
+ */
+export function sheetPlugins({ choices, sheet, timed }: { choices: ChoiceInput[]; sheet?: SheetSettings; timed?: boolean }): SheetPlugin[] {
   const all: SheetPlugin[] = [
     { id: 'time', name: t('sheet.time'), icon: Clock, row: TimeRow, editor: 'full', group: 'what' },
+    ...(timed ? [{ id: 'duration', name: t('sheet.duration'), icon: Timer, row: DurationRow, editor: 'pad', group: 'what' } satisfies SheetPlugin] : []),
     { id: 'tags', name: t('sheet.tags'), icon: Tag, row: TagsRow, editor: 'inline', group: 'what' },
     { id: 'attachments', name: t('sheet.attachments'), icon: Paperclip, row: AttachmentsRow, editor: 'inline', group: 'with' },
     { id: 'note', icon: NotebookPen, row: NoteRow, editor: 'inline', group: 'with' },

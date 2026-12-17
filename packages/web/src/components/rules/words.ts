@@ -33,6 +33,7 @@ export function measureLabel(measure: Measure): string {
 export function amount(measure: Measure, units: Unit[], n: number): string {
   if (measure.kind === 'times') return tn('rules.times', n)
   if (measure.kind === 'since') return tn('time.days', n)
+  if (measure.kind === 'duration') return tn('time.minutes', n)
   const unit = units.find((u) => u.unit === measure.unit)
   return `${unit ? n.toFixed(Math.min(unit.decimals, String(n).split('.')[1]?.length ?? 0)) : n} ${measure.unit}`
 }

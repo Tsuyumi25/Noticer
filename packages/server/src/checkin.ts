@@ -17,6 +17,8 @@ export interface CheckinInput {
   values: EventValue[]
   /** The answers to the card's single-choice questions. */
   facts: Record<string, string>
+  /** How long it lasted in seconds; null when it was checked in without a timer. */
+  duration: number | null
   timeOffset: number
   /** Attachment ids in display order; checked beforehand to be uploads this event may take. */
   attachments: string[]
@@ -50,13 +52,14 @@ export function createCheckin(
   db: DB,
   files: AttachmentFiles,
   cardId: string,
-  { note, root, tags, values, facts, timeOffset, attachments, now }: CheckinInput & { now: number },
+  { note, root, tags, values, duration, facts, timeOffset, attachments, now }: CheckinInput & { now: number },
 ): number {
   const insertEvent = db.prepare('INSERT INTO events (card_id, created_at, time_offset, note, root_id) VALUES (?, ?, ?, ?, ?)')
   return db.transaction(() => {
     const rootId = root === null ? null : dictionaryIds(db).tag(root)
     const id = Number(insertEvent.run(cardId, now, timeOffset, note, rootId).lastInsertRowid)
     writeTags(db, id, tags, values, facts)
+    writeDuration(db, id, duration)
     setAttachments(db, files, id, attachments)
     return id
   })()
@@ -65,16 +68,24 @@ export function createCheckin(
 export interface StoredEvent {
   cardId: string
   createdAt: number
+  duration: number | null
 }
 
 export function findEvent(db: DB, id: number): StoredEvent | undefined {
   return db
-    .prepare<[number], StoredEvent>('SELECT card_id AS cardId, created_at AS createdAt FROM events WHERE id = ?')
+    .prepare<[number], StoredEvent>(
+      'SELECT card_id AS cardId, created_at AS createdAt, (SELECT seconds FROM event_durations WHERE event_id = events.id) AS duration FROM events WHERE id = ?',
+    )
     .get(id)
 }
 
-/** Replaces an event's note, time, tags, numbers and choices; created_at stays, so the new time becomes the offset from it. */
-export function updateCheckin(db: DB, files: AttachmentFiles, id: number, { note, root, tags, values, facts, timeOffset, attachments }: CheckinInput) {
+function writeDuration(db: DB, id: number, seconds: number | null) {
+  db.prepare('DELETE FROM event_durations WHERE event_id = ?').run(id)
+  if (seconds !== null) db.prepare('INSERT INTO event_durations (event_id, seconds) VALUES (?, ?)').run(id, seconds)
+}
+
+/** Replaces an event's note, time, tags, numbers, duration and choices; created_at stays, so the new time becomes the offset from it. */
+export function updateCheckin(db: DB, files: AttachmentFiles, id: number, { note, root, tags, values, duration, facts, timeOffset, attachments }: CheckinInput) {
   const dropped = db.transaction(() => {
     const rootId = root === null ? null : dictionaryIds(db).tag(root)
     db.prepare('UPDATE events SET time_offset = ?, note = ?, root_id = ? WHERE id = ?').run(timeOffset, note, rootId, id)
@@ -82,6 +93,7 @@ export function updateCheckin(db: DB, files: AttachmentFiles, id: number, { note
     db.prepare('DELETE FROM event_tags WHERE event_id = ?').run(id)
     db.prepare('DELETE FROM event_facts WHERE event_id = ?').run(id)
     writeTags(db, id, tags, values, facts)
+    writeDuration(db, id, duration)
     db.prepare('DELETE FROM event_versions WHERE event_id = ?').run(id)
     return setAttachments(db, files, id, attachments)
   })()

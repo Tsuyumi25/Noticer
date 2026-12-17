@@ -15,6 +15,7 @@ const ev = (daysAgo: number, tag: string): EventRecord => ({
   root: '家事',
   tags: tagsOf({ root: '家事', tags: [tag] }),
   values: [],
+  duration: null,
   facts: {},
   attachments: [],
   versions: [],

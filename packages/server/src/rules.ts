@@ -120,6 +120,8 @@ function measureValue(measure: Measure, inSpan: EventRecord[], history: EventRec
     }
     case 'since':
       return Math.round((dayStart - localMidnight(history.at(-1)!.eventAt)) / 86400)
+    case 'duration':
+      return Math.floor(inSpan.reduce((sum, e) => sum + (e.duration ?? 0), 0) / 60)
   }
 }
 

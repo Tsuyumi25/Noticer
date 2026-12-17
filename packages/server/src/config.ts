@@ -38,11 +38,13 @@ const nowSchema = z
   .refine((n) => n.soon === undefined || n.late === undefined || n.soon < n.late.warn, { message: 'soon must end before warn' })
 
 /** `total` adds up and `last` takes the latest of the values recorded in `unit`, whichever tag carries them. */
+/** `duration`: the minutes timed records lasted, apart from any unit a tag carries. */
 const measureSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('times') }),
   z.object({ kind: z.literal('total'), unit: z.string() }),
   z.object({ kind: z.literal('last'), unit: z.string() }),
   z.object({ kind: z.literal('since') }),
+  z.object({ kind: z.literal('duration') }),
 ])
 
 const amountSchema = z.number().min(0)
@@ -191,7 +193,6 @@ export const appearanceSchema = z.object({
 })
 
 const defaultAppearance: z.infer<typeof appearanceSchema> = { palette: 'indigo', indicator: 'color', cardLayout: 'two', statusWord: 'corner' }
-
 export const configSchema = z
   .object({
     cards: z.array(cardSchema),

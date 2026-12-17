@@ -119,6 +119,20 @@ CREATE TABLE IF NOT EXISTS day_denominators (
   PRIMARY KEY (card_id, day_key)
 ) STRICT;
 
+-- How long a record lasted, in seconds: what a timer measured. A number on a tag is a separate thing.
+CREATE TABLE IF NOT EXISTS event_durations (
+  event_id INTEGER PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+  seconds  INTEGER NOT NULL CHECK (seconds >= 0)
+) STRICT;
+
+-- The one timer running, if any: the card it records to, the tags picked before it started, as JSON names, and when.
+CREATE TABLE IF NOT EXISTS timers (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  card_id    TEXT    NOT NULL,
+  tags       TEXT    NOT NULL CHECK (json_valid(tags)),
+  started_at INTEGER NOT NULL
+) STRICT;
+
 -- Every tag a record carries: its card's root plus the tags someone picked, each once.
 CREATE VIEW IF NOT EXISTS record_tags (event_id, tag_id) AS
   SELECT id, root_id FROM events WHERE root_id IS NOT NULL

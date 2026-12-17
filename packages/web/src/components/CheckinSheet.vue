@@ -5,7 +5,7 @@ import type { EventValue } from 'server/events'
 import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import { api } from '../api.ts'
 import { refetchAfterEventWrite } from '../eventWrites.ts'
-import { locale, t } from '../i18n/index.ts'
+import { locale, t, tn } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
 import { PAD_ROW_COMPONENTS } from '../plugins/index.ts'
 import { PRODUCTIVITY_CARD } from 'server/productivity'
@@ -47,6 +47,8 @@ export interface SheetEvent {
   /** The card's own tag first, then the tags someone picked. */
   tags: string[]
   values: EventValue[]
+  /** How long it lasted in seconds, when a timer made it. */
+  duration: number | null
   facts: Record<string, string>
   attachments: Attachment[]
 }
@@ -59,6 +61,7 @@ export interface CheckinDraft {
   tags: string[]
   choices: Record<string, string | null>
   values: EventValue[]
+  duration: number | null
 }
 
 /** `draft`: what the sheet reopens with after its discard was undone. */
@@ -81,6 +84,9 @@ function onTags(next: string[]) {
 const values = ref<EventValue[]>([])
 /** When it happened, in ms; null means now. */
 const happenedAt = ref<number | null>(props.draft ? props.draft.at : props.event ? props.event.eventAt * 1000 : null)
+/** How long a timed record lasted, in seconds; only a record a timer made has one. */
+const duration = ref<number | null>(props.draft ? props.draft.duration : (props.event?.duration ?? null))
+const durationText = computed(() => (duration.value === null ? null : tn('time.minutes', Math.floor(duration.value / 60))))
 const timeLabel = computed(() => {
   if (happenedAt.value === null) return t('time.now')
   const now = Date.now()
@@ -122,6 +128,7 @@ const state = () =>
     at: happenedAt.value,
     tags: [...(tags.value ?? [])].sort(),
     values: [...values.value].sort((a, b) => String(a.tag).localeCompare(String(b.tag))),
+    duration: duration.value,
     choices: choices.value,
     note: note.value.trim(),
     attachments: attachments.value.map((a) => a.id),
@@ -311,31 +318,35 @@ const picker = ref<InstanceType<typeof TagPicker> | null>(null)
 // ---------- the list ----------
 /** The plugins this card draws, each one line of the list, in the order its own settings put them. */
 const plugins = computed(() =>
-  sheetPlugins({ choices: inputs.value?.choices ?? [], sheet: config.value?.cards.find((c) => c.id === props.card.id)?.sheet }),
+  sheetPlugins({
+    choices: inputs.value?.choices ?? [],
+    sheet: config.value?.cards.find((c) => c.id === props.card.id)?.sheet,
+    timed: props.event?.duration != null || duration.value !== null,
+  }),
 )
 const blocks = computed(() => blocksOf(plugins.value))
 
 // ---------- the editor ----------
-type EditorKind = 'time' | 'tags' | 'value' | 'units' | 'unit' | 'plugins'
+type EditorKind = 'time' | 'tags' | 'value' | 'units' | 'unit' | 'plugins' | 'duration'
 /** The editor up from the bottom: which one, how tall, and everything it may change, to put back when it is cancelled. */
 const editor = ref<{ kind: EditorKind; full: boolean; before: string } | null>(null)
 /** Set once an editor is on its way out, so a second tap while it slides away changes nothing. */
 let closing = false
 const dock = ref<InstanceType<typeof EditorDock> | null>(null)
 const timeInput = ref<InstanceType<typeof TimeOffsetInput> | null>(null)
-const TITLES = { time: 'sheet.time', tags: 'sheet.tags', unit: 'units.newTitle', plugins: 'sheet.plugins' } as const
+const TITLES = { time: 'sheet.time', tags: 'sheet.tags', unit: 'units.newTitle', plugins: 'sheet.plugins', duration: 'sheet.duration' } as const
 function editorTitle(kind: EditorKind) {
   if (kind === 'value') return bar.value?.label ?? ''
   if (kind === 'units') return t('units.choose', { tag: unitFor.value ?? '' })
   return t(TITLES[kind])
 }
 /** The way out an editor offers: the keypad and the units bring their own, the plugin settings save as they go. */
-const editorActions = (kind: EditorKind) => (kind === 'value' || kind === 'units' || kind === 'unit' ? 'none' : kind === 'plugins' ? 'done' : 'both')
+const editorActions = (kind: EditorKind) => (kind === 'value' || kind === 'units' || kind === 'unit' || kind === 'duration' ? 'none' : kind === 'plugins' ? 'done' : 'both')
 /** What the keypad sets: the number in hand. */
 const pad = computed(() => (editor.value?.kind === 'value' && bar.value?.item ? { owner: hand.value!.owner, item: bar.value.item } : null))
 
 function snapshot() {
-  return JSON.stringify({ at: happenedAt.value, tags: tags.value, values: values.value })
+  return JSON.stringify({ at: happenedAt.value, tags: tags.value, values: values.value, duration: duration.value })
 }
 function openEditor(kind: EditorKind, full: boolean) {
   closing = false
@@ -370,10 +381,11 @@ function cancelEditor() {
   const before = editor.value?.before
   endEditor()
   if (!before) return
-  const kept = JSON.parse(before) as { at: number | null; tags: string[] | null; values: EventValue[] }
+  const kept = JSON.parse(before) as { at: number | null; tags: string[] | null; values: EventValue[]; duration: number | null }
   happenedAt.value = kept.at
   tags.value = kept.tags
   values.value = kept.values
+  duration.value = kept.duration
 }
 function padDone(value: number | null) {
   if (closing) return
@@ -387,11 +399,17 @@ function padRemove() {
   else if (owner !== undefined) clearItem(owner)
   askClose('done')
 }
+function durationDone(minutes: number | null) {
+  if (closing) return
+  duration.value = minutes === null ? null : minutes * 60
+  askClose('done')
+}
 
 provide(SHEET, {
   card: props.card,
   happenedAt,
   timeLabel,
+  durationText,
   tags,
   setTags: onTags,
   isItem,
@@ -431,7 +449,7 @@ const submit = useMutation({
     const res = props.event
       ? await api.events[':id'].$put({
           param: { id: String(props.event.id) },
-          json: { ...json, eventAt: Math.floor((happenedAt.value ?? Date.now()) / 1000) },
+          json: { ...json, eventAt: Math.floor((happenedAt.value ?? Date.now()) / 1000), duration: duration.value },
         })
       : await api.checkin.$post({
           json: { ...json, cardId: props.card.id, timeOffset: happenedAt.value === null ? 0 : Math.min(0, Math.round((happenedAt.value - Date.now()) / 1000)) },
@@ -485,6 +503,7 @@ function requestClose() {
         tags: tags.value ?? [],
         choices: { ...choices.value },
         values: values.value,
+        duration: duration.value,
       },
     }
   leave()
@@ -596,6 +615,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             @done="closeEditor"
           >
             <TimeOffsetInput v-if="editor.kind === 'time'" ref="timeInput" v-model="happenedAt" />
+            <ValuePad
+              v-else-if="editor.kind === 'duration'"
+              :unit="t('timer.minutes')"
+              :decimals="0"
+              :value="duration === null ? null : Math.floor(duration / 60)"
+              :candidates="[]"
+              skippable
+              @done="durationDone"
+              @cancel="askClose('cancel')"
+            />
             <div v-else-if="editor.kind === 'tags'" class="px-4 pb-2">
               <TagPicker ref="picker" :card-id="card.id" :editing="editing" :model-value="tags" @update:model-value="onTags" />
               <button class="mt-4 h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="picker?.addGroup()">{{ t('sheet.addGroup') }}</button>

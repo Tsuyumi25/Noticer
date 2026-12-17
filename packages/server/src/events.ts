@@ -20,6 +20,8 @@ export interface EventRecord {
   tags: string[]
   /** The record's own number first, then one for each tag that carries one. */
   values: EventValue[]
+  /** How long it lasted in seconds, as a timer measured it; null for a record that was simply checked in. */
+  duration: number | null
   /** The answers to the card's single-choice questions, by key. */
   facts: Record<string, string>
   attachments: Attachment[]
@@ -48,6 +50,7 @@ interface EventRow {
   root: string | null
   tags: string
   amounts: string
+  duration: number | null
   facts: string
   attachments: string
   versions: string
@@ -66,6 +69,7 @@ export function tagsOf(event: { root: string | null; tags: string[] }): string[]
 const eventColumns = `
   SELECT e.id, e.card_id, e.event_at, e.time_offset, e.note,
     (SELECT t.name FROM tags_dict t WHERE t.id = e.root_id) AS root,
+    (SELECT d.seconds FROM event_durations d WHERE d.event_id = e.id) AS duration,
     (SELECT json_group_array(name) FROM (
        SELECT t.name FROM event_tags et JOIN tags_dict t ON t.id = et.tag_id WHERE et.event_id = e.id ORDER BY et.position, et.id
     )) AS tags,
@@ -172,6 +176,7 @@ function toRecord(row: EventRow): EventRecord {
     root: row.root,
     tags: tagsOf({ root: row.root, tags: picked }),
     values: JSON.parse(row.amounts) as EventValue[],
+    duration: row.duration,
     facts: JSON.parse(row.facts) as Record<string, string>,
     attachments: JSON.parse(row.attachments) as Attachment[],
     versions: JSON.parse(row.versions) as EventVersion[],

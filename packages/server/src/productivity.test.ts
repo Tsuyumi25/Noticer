@@ -15,7 +15,7 @@ const local = (d: number, h = 12) => new Date(2026, 5, d, h).getTime() / 1000
 let nextId = 1
 /** `tags[0]` is the card's root. */
 const ev = (eventAt: number, cardId: string, tags: string[] = [], values: EventValue[] = []): EventRecord => ({
-  id: nextId++, cardId, eventAt, timeOffset: 0, note: null, root: tags[0] ?? null, tags, values, facts: {}, attachments: [], versions: [],
+  id: nextId++, cardId, eventAt, timeOffset: 0, note: null, root: tags[0] ?? null, tags, values, duration: null, facts: {}, attachments: [], versions: [],
 })
 const sleep = (at: number) => ev(at, 'sleep_start', ['睡覺'])
 const wake = (at: number) => ev(at, 'sleep_end', ['起床'])

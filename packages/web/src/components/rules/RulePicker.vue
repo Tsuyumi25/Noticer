@@ -22,11 +22,11 @@ type Option = { key: string; label: string; desc?: string; on?: boolean; trial?:
 function setMeasure(back: BackRule, measure: Measure) {
   back.measure = measure
   if (measure.kind === 'last') back.want = { kind: 'off' }
-  else if (back.want.kind === 'off') back.want = measure.kind === 'since' ? { kind: 'atMost', n: 7 } : { kind: 'atLeast', n: measure.kind === 'total' ? 20 : 1 }
+  else if (back.want.kind === 'off') back.want = measure.kind === 'since' ? { kind: 'atMost', n: 7 } : { kind: 'atLeast', n: measure.kind === 'total' || measure.kind === 'duration' ? 20 : 1 }
 }
 function setWant(back: BackRule, kind: Want['kind']) {
   const w = back.want
-  const base = 'n' in w ? w.n : 'lo' in w ? w.lo : back.measure.kind === 'total' ? 20 : back.measure.kind === 'since' ? 7 : 2
+  const base = 'n' in w ? w.n : 'lo' in w ? w.lo : back.measure.kind === 'total' || back.measure.kind === 'duration' ? 20 : back.measure.kind === 'since' ? 7 : 2
   back.want = kind === 'between' ? { kind, lo: base, hi: base + 1 } : kind === 'off' ? { kind } : { kind, n: base }
 }
 function setSpan(rules: Rules, span: BackRule['span'] | 'none') {
@@ -60,7 +60,12 @@ const options = computed<{ title: string; sub?: string; list: Option[] } | null>
         ),
       }
     case 'measure': {
-      const measures: Measure[] = [{ kind: 'times' }, { kind: 'since' }, ...data.units.flatMap((u): Measure[] => [{ kind: 'total', unit: u.unit }, { kind: 'last', unit: u.unit }])]
+      const measures: Measure[] = [
+        { kind: 'times' },
+        { kind: 'since' },
+        { kind: 'duration' },
+        ...data.units.flatMap((u): Measure[] => [{ kind: 'total', unit: u.unit }, { kind: 'last', unit: u.unit }]),
+      ]
       return {
         title: t('rules.pick.measure'),
         list: measures.map((m) => {

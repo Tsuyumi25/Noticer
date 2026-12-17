@@ -18,6 +18,7 @@ import {
   type Config,
   type ConfigStore,
 } from './config.ts'
+import { clearTimer, moveTimerStart, readTimer, startTimer } from './timer.ts'
 import { PURE_CARD } from './pure.ts'
 import { buildDashboard } from './dashboard.ts'
 import type { DB } from './db.ts'
@@ -97,6 +98,8 @@ const eventBody = z.object({
   facts: z.record(z.string(), z.string()).default({}),
   /** The event's attachments after the edit, in order; ones left out are deleted. */
   attachments: z.array(z.string()).default([]),
+  /** How long it lasted in seconds, null to drop it; left out, the record keeps what it had. */
+  duration: z.number().int().min(0).nullable().optional(),
 })
 
 const uploadForm = z.object({
@@ -140,6 +143,10 @@ const newCardBody = z.object({
 const cardIdentityBody = z.object({ name: z.string().trim().min(1), emoji: z.string().trim().min(1) })
 
 const tagSettingsBody = z.object({ hiddenTags: z.array(z.string()), defaultTags: z.array(z.string()) })
+
+const timerStartBody = z.object({ cardId: z.string(), tags: z.array(z.string()), startedAt: z.number().int().optional() })
+const timerMoveBody = z.object({ startedAt: z.number().int() })
+const timerStopBody = z.object({ seconds: z.number().int().min(0), endedAt: z.number().int() })
 /** How a card arranges its record screen, with the questions it asks on it. */
 const sheetBody = z.object({ sheet: sheetSchema, facts: z.array(z.string()) })
 
@@ -250,6 +257,7 @@ const api = new Hono<Env>()
       tags: write.tags,
       values: write.values,
       facts: write.facts,
+      duration: null,
       now,
       timeOffset,
       attachments,
@@ -258,7 +266,7 @@ const api = new Hono<Env>()
   })
   .put('/events/:id', zValidator('param', eventParam), zValidator('json', eventBody), (c) => {
     const { id } = c.req.valid('param')
-    const { note, tags, eventAt, values, facts, attachments } = c.req.valid('json')
+    const { note, tags, eventAt, values, facts, attachments, duration } = c.req.valid('json')
     const stored = findEvent(c.var.db, id)
     if (!stored) return c.json({ error: `unknown event ${id}` }, 404)
     if (eventAt > Math.floor(Date.now() / 1000)) return c.json({ error: 'eventAt is in the future' }, 400)
@@ -273,6 +281,7 @@ const api = new Hono<Env>()
       tags: write.tags,
       values: write.values,
       facts: write.facts,
+      duration: duration === undefined ? stored.duration : duration,
       timeOffset: eventAt - stored.createdAt,
       attachments,
     })
@@ -403,6 +412,7 @@ const api = new Hono<Env>()
     const moved = c.var.db.transaction(() => {
       const changes = c.var.db.prepare('UPDATE events SET card_id = ? WHERE card_id = ?').run(PURE_CARD, cardId).changes
       if (cardId === PRODUCTIVITY_CARD) forgetDenominators(c.var.db, cardId)
+      clearTimer(c.var.db, cardId)
       c.var.store.update((raw) => {
         raw.cards = raw.cards.filter((k) => k.id !== cardId)
         if (pinned) raw.layout = { ...config.layout, pins }
@@ -560,6 +570,51 @@ const api = new Hono<Env>()
       raw.appearance = appearance
     })
     return c.body(null, 204)
+  })
+  .get('/timer', (c) => c.json({ running: readTimer(c.var.db) }))
+  .post('/timer', zValidator('json', timerStartBody), (c) => {
+    const { cardId, startedAt } = c.req.valid('json')
+    const card = c.var.store.read().cards.find((k) => k.id === cardId)
+    if (!card) return c.json({ error: `unknown card ${cardId}` }, 404)
+    const tags = pickedTags(c.req.valid('json').tags).filter((tag) => tag !== card.root)
+    const now = Math.floor(Date.now() / 1000)
+    const at = startedAt ?? now
+    if (at > now) return c.json({ error: 'a timer starts no later than now' }, 400)
+    if (!startTimer(c.var.db, { cardId, tags, startedAt: at })) return c.json({ error: 'a timer is running already' }, 409)
+    return c.json({ startedAt: at }, 201)
+  })
+  .put('/timer', zValidator('json', timerMoveBody), (c) => {
+    const { startedAt } = c.req.valid('json')
+    if (startedAt > Math.floor(Date.now() / 1000)) return c.json({ error: 'a timer starts no later than now' }, 400)
+    if (!moveTimerStart(c.var.db, startedAt)) return c.json({ error: 'no timer is running' }, 404)
+    return c.body(null, 204)
+  })
+  .delete('/timer', (c) => (clearTimer(c.var.db) ? c.body(null, 204) : c.json({ error: 'no timer is running' }, 404)))
+  .post('/timer/stop', zValidator('json', timerStopBody), (c) => {
+    const { seconds, endedAt } = c.req.valid('json')
+    const config = c.var.store.read()
+    const timer = readTimer(c.var.db)
+    if (!timer) return c.json({ error: 'no timer is running' }, 404)
+    const now = Math.floor(Date.now() / 1000)
+    if (endedAt < timer.startedAt || endedAt > now) return c.json({ error: 'a timer stops between its start and now' }, 400)
+    const write = resolveWrite(config, timer.cardId, timer.tags, [], {})
+    if (!write.ok) return c.json({ error: write.error }, write.status)
+    const id = c.var.db.transaction(() => {
+      const id = createCheckin(c.var.db, c.var.files, timer.cardId, {
+        note: null,
+        root: write.root,
+        tags: write.tags,
+        values: write.values,
+        facts: write.facts,
+        duration: seconds,
+        now,
+        timeOffset: endedAt - now,
+        attachments: [],
+      })
+      clearTimer(c.var.db)
+      return id
+    })()
+    return c.json({ id }, 201)
   })
 
 export type AppType = typeof api
