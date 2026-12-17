@@ -608,7 +608,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
             </div>
             <ValuePad
               v-else-if="editor.kind === 'value' && pad"
-              :label="bar?.label ?? ''"
               :unit="pad.item.unit"
               :decimals="pad.item.decimals"
               :value="valueOf(pad.owner)?.value ?? null"
@@ -620,11 +619,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               @done="padDone"
               @remove="padRemove"
               @cancel="askClose('cancel')"
-            >
-              <template #aside>
-                <span class="text-xs text-zinc-500">{{ pad.item.unit }}</span>
-              </template>
-            </ValuePad>
+            />
             <UnitChooser
               v-else-if="editor.kind === 'units'"
               :units="unitChoice.units"

@@ -3,11 +3,12 @@ import { computed, ref, type Component } from 'vue'
 import { t } from '../i18n/index.ts'
 
 /**
- * A keypad that takes the place of a sheet's footer while one number is being set.
- * `candidates` are one-tap amounts; `row` replaces them with a card's own row; `aside` slots in beside the label.
+ * A keypad for one number, under whatever header holds it.
+ * `label` titles it when nothing around it does; `candidates` are one-tap amounts; `row` replaces them with a card's
+ * own row; `aside` slots in beside the label.
  */
 const props = defineProps<{
-  label: string
+  label?: string
   unit: string
   decimals: number
   value: number | null
@@ -52,8 +53,8 @@ function setBase(v: number) {
 </script>
 
 <template>
-  <div class="shrink-0 border-t border-zinc-200 bg-white px-4 pt-2">
-    <div class="flex min-h-7 items-center justify-between">
+  <div class="shrink-0 bg-white px-4 pt-2">
+    <div v-if="label || $slots.aside" class="flex min-h-7 items-center justify-between">
       <span class="font-semibold">{{ label }}</span>
       <slot name="aside" />
     </div>

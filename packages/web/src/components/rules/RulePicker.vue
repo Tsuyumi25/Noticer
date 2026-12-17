@@ -252,7 +252,6 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
         <div class="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-zinc-300" />
         <ValuePad
           v-if="amountPad"
-          class="border-t-0"
           :label="amountPad.title"
           :unit="amountPad.unit"
           :decimals="amountPad.decimals"
@@ -267,7 +266,6 @@ const FILL: Record<string, string> = { good: '#34d399', warning: '#fbbf24', dang
           v-else-if="p.kind === 'duration'"
           ref="durationPad"
           :key="durationUnit"
-          class="border-t-0"
           :label="fieldTitle(p.field)"
           :unit="t(`time.unit.${durationUnit}`)"
           :decimals="1"
