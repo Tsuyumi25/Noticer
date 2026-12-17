@@ -104,7 +104,7 @@ export default {
   'items.clear': '取消「{item}」',
   'units.choose': '「{tag}」帶什麼數字',
   'units.new': '新單位…',
-  'units.none': '不帶數字',
+  'units.none': '不再使用單位',
   'units.newTitle': '新單位',
   'units.name': '名稱',
   'units.decimals': '小數位數',

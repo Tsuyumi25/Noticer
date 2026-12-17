@@ -105,7 +105,7 @@ export default {
   'items.clear': 'Take off “{item}”',
   'units.choose': 'What number does “{tag}” carry?',
   'units.new': 'New unit…',
-  'units.none': 'No number',
+  'units.none': 'Stop using a unit',
   'units.newTitle': 'New unit',
   'units.name': 'Name',
   'units.decimals': 'Decimals',

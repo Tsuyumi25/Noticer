@@ -105,7 +105,7 @@ export default {
   'items.clear': '「{item}」を外す',
   'units.choose': '「{tag}」の単位',
   'units.new': '新しい単位…',
-  'units.none': '数値なし',
+  'units.none': '単位を使わない',
   'units.newTitle': '新しい単位',
   'units.name': '名前',
   'units.decimals': '小数桁',
