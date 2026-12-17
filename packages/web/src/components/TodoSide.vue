@@ -3,14 +3,13 @@ let scrolled = 0
 </script>
 
 <script setup lang="ts">
-import { Plus } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
 import type { CardModel, TodoList } from 'server/dashboard'
 import { t, tn } from '../i18n/index.ts'
 import { ACCENT, BACKGROUND } from '../status.ts'
 
 const props = defineProps<{ todo: TodoList; now: number }>()
-const emit = defineEmits<{ open: [card: CardModel]; add: [] }>()
+const emit = defineEmits<{ open: [card: CardModel] }>()
 
 const DAY = 86400
 
@@ -35,7 +34,7 @@ const remember = (e: Event) => (scrolled = (e.target as HTMLElement).scrollTop)
 
 <template>
   <section ref="list" class="overflow-y-auto overscroll-contain" @scroll="remember">
-    <div class="mx-auto flex min-h-[calc(100%+1px)] max-w-2xl flex-col gap-3 p-3 pb-24">
+    <div class="mx-auto flex min-h-[calc(100%+1px)] max-w-2xl flex-col gap-3 p-3 pb-40">
       <h2 class="section">{{ t('todo.title') }}</h2>
       <ul class="overflow-hidden rounded-2xl bg-white shadow-sm">
         <li v-for="card in todo.listed" :key="card.id" class="flex min-h-16 items-center gap-3 border-b border-zinc-100 py-2 pr-2 pl-3 last:border-b-0">
@@ -57,9 +56,6 @@ const remember = (e: Event) => (scrolled = (e.target as HTMLElement).scrollTop)
         </li>
         <li v-if="!todo.listed.length" class="px-4 py-6 text-center text-zinc-400">{{ t('todo.empty') }}</li>
       </ul>
-      <button class="flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-white/95 font-semibold text-indigo-700 shadow-sm" @click="emit('add')">
-        <Plus :size="20" />{{ t('todo.add') }}
-      </button>
     </div>
   </section>
 </template>

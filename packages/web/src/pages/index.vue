@@ -16,6 +16,7 @@ import SleepCard from '../components/SleepCard.vue'
 import StyleSheet from '../components/StyleSheet.vue'
 import WaterCard from '../components/WaterCard.vue'
 import TodoSide from '../components/TodoSide.vue'
+import TodoPicker, { type TodoPickerDraft } from '../components/TodoPicker.vue'
 import { t } from '../i18n/index.ts'
 import { configQuery, dashboardQuery } from '../queries.ts'
 import { cornerShown, onTodo } from '../todoSide.ts'
@@ -47,7 +48,8 @@ function closeReview() {
   else router.replace({ query: {} })
 }
 
-const { target: building, draft: buildingDraft, close: closeBuilding } = useReopenable<'cards' | 'todo', CardBuilderDraft>()
+const { target: building, draft: buildingDraft, close: closeBuilding } = useReopenable<true, CardBuilderDraft>()
+const { target: picking, draft: pickingDraft, close: closePicking } = useReopenable<true, TodoPickerDraft>()
 onMounted(() => (cornerShown.value = true))
 onUnmounted(() => (cornerShown.value = false))
 const styling = ref(false)
@@ -72,7 +74,10 @@ function closeStyle() {
       <p v-if="isPending" class="p-6 text-center text-white/80">{{ t('common.loading') }}</p>
       <p v-else-if="isError" class="p-6 text-center text-white">{{ t('common.loadFailed') }}</p>
       <CardBoard v-else-if="data && config" :class="{ invisible: onTodo }" :dashboard="data" :layout="config.layout" @open="opened = $event" @review="openReview" />
-      <TodoSide v-if="onTodo && data" class="absolute inset-0" :todo="data.todo" :now="data.now" @open="opened = $event" @add="building = 'todo'" />
+      <TodoSide v-if="onTodo && data" class="absolute inset-0" :todo="data.todo" :now="data.now" @open="opened = $event" />
+      <button v-if="onTodo && data" class="side-switch absolute right-4 bottom-[84px]" :aria-label="t('todo.new')" @click="picking = true">
+        <Plus :size="26" />
+      </button>
       <button
         v-if="data && !arranging"
         class="side-switch absolute right-4 bottom-4"
@@ -123,7 +128,7 @@ function closeStyle() {
         </div>
       </template>
       <div class="mt-1 grid grid-cols-2 gap-2 rounded-2xl border-2 border-indigo-300 bg-white/95 p-2 shadow-md">
-        <button class="flex h-20 flex-col items-center justify-center gap-1 rounded-xl bg-indigo-200 text-sm font-semibold text-indigo-800" @click="building = 'cards'">
+        <button class="flex h-20 flex-col items-center justify-center gap-1 rounded-xl bg-indigo-200 text-sm font-semibold text-indigo-800" @click="building = true">
           <Plus :size="22" />{{ t('settings.addCard') }}
         </button>
         <button class="flex h-20 flex-col items-center justify-center gap-1 rounded-xl bg-indigo-200 text-sm font-semibold text-indigo-800" @click="openStyle">
@@ -132,14 +137,15 @@ function closeStyle() {
       </div>
     </template>
   </main>
-  <TodoSide
+  <TodoSide v-if="onTodo && data" class="fixed inset-x-0 top-0 bottom-[calc(64px+env(safe-area-inset-bottom))]" :todo="data.todo" :now="data.now" @open="opened = $event" />
+  <button
     v-if="onTodo && data"
-    class="fixed inset-x-0 top-0 bottom-[calc(64px+env(safe-area-inset-bottom))]"
-    :todo="data.todo"
-    :now="data.now"
-    @open="opened = $event"
-    @add="building = 'todo'"
-  />
+    class="side-switch fixed right-4 bottom-[calc(144px+env(safe-area-inset-bottom))]"
+    :aria-label="t('todo.new')"
+    @click="picking = true"
+  >
+    <Plus :size="26" />
+  </button>
   <button
     v-if="data && !styling"
     class="side-switch fixed right-4 bottom-[calc(76px+env(safe-area-inset-bottom))]"
@@ -152,7 +158,8 @@ function closeStyle() {
   </div>
   <CheckinSheet v-if="opened" :key="opened.name" :card="opened" :draft="openedDraft" @close="closeOpened" />
   <EventEditor v-if="editing" :key="editing.id" :event="editing" :draft="editingDraft" @close="closeEditing" />
-  <CardBuilderSheet v-if="building" :side="building === 'todo' ? 'todo' : undefined" :draft="buildingDraft" @close="closeBuilding" />
+  <CardBuilderSheet v-if="building" :draft="buildingDraft" @close="closeBuilding" />
+  <TodoPicker v-if="picking" :draft="pickingDraft" @close="closePicking" />
   <StyleSheet v-if="styling" @height="styleRoom = $event" @close="closeStyle" />
   <ReviewSheet v-if="reviewing && !reviewDocked" :key="reviewing" :card-id="reviewing" :sleep="isSleep(reviewing)" @close="closeReview" />
 </template>
