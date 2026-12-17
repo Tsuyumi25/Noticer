@@ -12,6 +12,7 @@ export interface CardModel {
   mode: NowResult['mode']
   progress: number
   nowHours: number | null
+  lastAt: number | null
   maxHours: number | null
   strip: DailyStrip | null
   /** Only the productivity card; its water is the day's fill instead of time since the last record. */
@@ -23,6 +24,14 @@ export interface SleepCard extends SleepPair {
   wakeCard: { id: string; name: string; emoji: string }
 }
 
+/** The home's TODO side: what is listed, in order, and what rests there unseen until its first threshold passes. */
+export interface TodoList {
+  listed: CardModel[]
+  resting: CardModel[]
+  /** Red, yellow, and never recorded though it has thresholds: what the corner button counts. */
+  due: number
+}
+
 export interface Dashboard {
   now: number
   sleep: SleepCard | null
@@ -30,6 +39,7 @@ export interface Dashboard {
   productivity: CardModel | null
   urgent: CardModel[]
   others: CardModel[]
+  todo: TodoList
 }
 
 const STATUS_PRIORITY: Record<CardStatus, number> = { danger: 1, warning: 2, pending: 3, good: 4, unknown: 5 }
@@ -38,6 +48,28 @@ function urgency(card: CardModel): number {
   if (card.nowHours == null || card.maxHours == null || card.maxHours <= 0) return -1
   const ratio = card.nowHours / card.maxHours
   return card.mode === 'soon' ? 1 / Math.max(ratio, 0.001) : ratio
+}
+
+const resting = (card: CardModel) => card.status === 'pending' || (card.mode === 'late' && card.status === 'good')
+
+/** Red, yellow, never recorded, ready again after a spell too soon, and last whatever keeps no time. */
+function todoRank(card: CardModel): number {
+  if (card.mode === null) return 4
+  if (card.status === 'danger') return 0
+  if (card.status === 'warning') return 1
+  return card.status === 'unknown' ? 2 : 3
+}
+
+export function todoList(cards: CardModel[]): TodoList {
+  const listed = cards
+    .filter((c) => !resting(c))
+    .sort(
+      (a, b) =>
+        todoRank(a) - todoRank(b) ||
+        (todoRank(a) === 4 ? (a.lastAt ?? -Infinity) - (b.lastAt ?? -Infinity) : urgency(b) - urgency(a)) ||
+        a.name.localeCompare(b.name),
+    )
+  return { listed, resting: cards.filter(resting), due: listed.filter((c) => todoRank(c) <= 2).length }
 }
 
 export function cardModel(card: Pick<CardConfig, 'id' | 'name' | 'root' | 'emoji' | 'rules'>, events: EventRecord[], now: number): CardModel {
@@ -50,6 +82,7 @@ export function cardModel(card: Pick<CardConfig, 'id' | 'name' | 'root' | 'emoji
     mode: result.mode,
     progress: result.progress,
     nowHours: result.mode !== null && result.lastAt !== null ? (now - result.lastAt) / 3600 : null,
+    lastAt: result.lastAt,
     maxHours: result.maxHours,
     strip: evaluateDays(card.rules, card.root, events, now, 6),
     productivity: null,
@@ -66,6 +99,7 @@ function productivityModel(config: Config, card: CardConfig, events: EventRecord
     mode: null,
     progress: Math.min(face.percent, 100),
     nowHours: null,
+    lastAt: null,
     maxHours: null,
     strip,
     productivity: face,
@@ -79,8 +113,9 @@ export function buildDashboard(config: Config, events: EventRecord[], now: numbe
   const hasSleep = sleepCard !== undefined && wakeCard !== undefined
 
   const own = config.cards.find((c) => c.id === PRODUCTIVITY_CARD)
-  const cards = config.cards
-    .filter((c) => c.id !== PRODUCTIVITY_CARD && (!hasSleep || (c.id !== SLEEP_CARD && c.id !== WAKE_CARD)))
+  const cards = config.cards.filter((c) => c.id !== PRODUCTIVITY_CARD && (!hasSleep || (c.id !== SLEEP_CARD && c.id !== WAKE_CARD)))
+  const home = cards
+    .filter((c) => c.side !== 'todo')
     .map((card) => cardModel(card, events, now))
     .sort(
       (a, b) =>
@@ -97,7 +132,8 @@ export function buildDashboard(config: Config, events: EventRecord[], now: numbe
         }
       : null,
     productivity: own ? productivityModel(config, own, events, now, denoms) : null,
-    urgent: cards.filter((c) => c.status === 'danger' || c.status === 'warning'),
-    others: cards.filter((c) => c.status !== 'danger' && c.status !== 'warning'),
+    urgent: home.filter((c) => c.status === 'danger' || c.status === 'warning'),
+    others: home.filter((c) => c.status !== 'danger' && c.status !== 'warning'),
+    todo: todoList(cards.filter((c) => c.side === 'todo').map((card) => cardModel(card, events, now))),
   }
 }

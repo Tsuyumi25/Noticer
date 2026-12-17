@@ -133,6 +133,7 @@ const newCardBody = z.object({
   root: z.string().trim().min(1),
   defaultTags: z.array(z.string()),
   copyOf: z.string().optional(),
+  side: z.literal('todo').optional(),
 })
 
 const cardIdentityBody = z.object({ name: z.string().trim().min(1), emoji: z.string().trim().min(1) })
@@ -345,11 +346,19 @@ const api = new Hono<Env>()
     c.json(
       c.var.store
         .read()
-        .cards.map((k) => ({ id: k.id, name: k.name, emoji: k.emoji, root: k.root, defaultTags: k.defaultTags ?? [], builtin: k.id === SLEEP_CARD || k.id === WAKE_CARD })),
+        .cards.map((k) => ({
+          id: k.id,
+          name: k.name,
+          emoji: k.emoji,
+          root: k.root,
+          defaultTags: k.defaultTags ?? [],
+          builtin: k.id === SLEEP_CARD || k.id === WAKE_CARD,
+          todo: k.side === 'todo',
+        })),
     ),
   )
   .post('/cards', zValidator('json', newCardBody), (c) => {
-    const { name, emoji, root, defaultTags, copyOf } = c.req.valid('json')
+    const { name, emoji, root, defaultTags, copyOf, side } = c.req.valid('json')
     const config = c.var.store.read()
     const source = copyOf === undefined ? undefined : config.cards.find((k) => k.id === copyOf)
     if (copyOf !== undefined && !source) return c.json({ error: `unknown card ${copyOf}` }, 404)
@@ -366,6 +375,7 @@ const api = new Hono<Env>()
         root,
         emoji,
         ...(defaults.length ? { defaultTags: defaults } : {}),
+        ...(side ? { side } : {}),
         ...(source?.hiddenTags?.length ? { hiddenTags: source.hiddenTags } : {}),
         ...(source?.facts ? { facts: source.facts } : {}),
         rules: source ? structuredClone(source.rules) : { find: { match: 'all', blocks: [] }, now: {}, back: null },

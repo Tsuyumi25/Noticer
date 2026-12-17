@@ -127,7 +127,7 @@ function buildServer(db: DB, store: ConfigStore): McpServer {
     {
       title: 'Cards and their status',
       description:
-        'Every card on the home screen with its status right now: danger/warning/pending/good/unknown, hours since the last entry, the limit it is judged against, and the last six days of its daily strip (oldest first; `shown` is the number displayed that day, `state` its colour). Also the sleep pair: awake or asleep, for how long, and the predicted next sleep. Use card ids from here with card_report.',
+        'Every card on the home screen, both its cards side and its TODO side, with its status right now: danger/warning/pending/good/unknown, hours since the last entry, the limit it is judged against, and the last six days of its daily strip (oldest first; `shown` is the number displayed that day, `state` its colour). Cards on the TODO side carry `todo: true`. Also the sleep pair: awake or asleep, for how long, and the predicted next sleep. Use card ids from here with card_report.',
       annotations: { title: 'Cards and their status', ...READ_ONLY },
     },
     () => {
@@ -141,7 +141,12 @@ function buildServer(db: DB, store: ConfigStore): McpServer {
         predictedSleepAt: board.sleep.predictedSleepAt === null ? null : localTime(board.sleep.predictedSleepAt),
       }
       const cards = [...(board.productivity ? [board.productivity] : []), ...board.urgent, ...board.others]
-      return json({ now: localTime(now), sleep, cards: cards.map((card) => describeCard(card, lastDays(now, 6))) })
+      const todo = [...board.todo.listed, ...board.todo.resting]
+      return json({
+        now: localTime(now),
+        sleep,
+        cards: [...cards.map((card) => describeCard(card, lastDays(now, 6))), ...todo.map((card) => ({ ...describeCard(card, lastDays(now, 6)), todo: true }))],
+      })
     },
   )
 

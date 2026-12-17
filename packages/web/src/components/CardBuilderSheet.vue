@@ -20,8 +20,8 @@ export interface CardBuilderDraft {
 }
 
 /** A card is a quick note with one tag locked in: pick that tag, then the ones it starts with picked. */
-/** `draft`: what it reopens with after its discard was undone. */
-const props = defineProps<{ draft?: CardBuilderDraft }>()
+/** `draft`: what it reopens with after its discard was undone. `side`: made on the home's TODO side. */
+const props = defineProps<{ draft?: CardBuilderDraft; side?: 'todo' }>()
 /** `close` carries what was thrown away when it closed with its tag already chosen. */
 const emit = defineEmits<{ close: [discarded?: Discarded<CardBuilderDraft>] }>()
 
@@ -119,6 +119,7 @@ const create = useMutation({
         root: root.value!,
         defaultTags: defaults.value,
         ...(copyOf.value === null ? {} : { copyOf: copyOf.value }),
+        ...(props.side ? { side: props.side } : {}),
       },
     })
     if (!res.ok) throw new Error(t('builder.failed', { status: res.status }))
@@ -191,12 +192,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       >
         <div v-if="!centered" class="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-zinc-300" />
         <div class="flex h-12 shrink-0 items-center px-4">
-          <h2 class="text-lg font-semibold">{{ t('builder.title') }}</h2>
+          <h2 class="text-lg font-semibold">{{ side ? t('builder.titleTodo') : t('builder.title') }}</h2>
         </div>
 
         <div v-if="root === null" class="flex min-h-0 flex-1 flex-col">
           <div class="shrink-0 px-4 pb-2">
-            <template v-if="cards && !hasProductivity">
+            <template v-if="cards && !hasProductivity && !side">
               <p class="mb-1.5 text-sm text-zinc-500">{{ t('builder.special') }}</p>
               <div class="chips mb-3">
                 <button class="chip" :disabled="addProductivity.isPending.value" @click="addProductivity.mutate()">

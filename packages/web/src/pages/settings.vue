@@ -111,9 +111,12 @@ const units = computed(() =>
             :disabled="card.builtin"
             @click="openCard(card.id)"
           >
-            <span>{{ card.emoji }} {{ card.name }}</span>
+            <span class="min-w-0 flex-1 truncate text-left">{{ card.emoji }} {{ card.name }}</span>
             <span v-if="card.builtin" class="text-sm">{{ t('settings.builtin') }}</span>
-            <ChevronRight v-else :size="20" class="text-zinc-400" />
+            <template v-else>
+              <span v-if="card.todo" class="mr-1 rounded-md bg-zinc-100 px-1.5 text-xs font-semibold text-zinc-500">{{ t('todo.title') }}</span>
+              <ChevronRight :size="20" class="text-zinc-400" />
+            </template>
           </button>
         </li>
         <li>

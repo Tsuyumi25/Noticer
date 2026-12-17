@@ -124,6 +124,7 @@ const cardSchema = z.object({
   productivity: productivitySchema.optional(),
   /** How this card's record screen is arranged; the default order when it says nothing. */
   sheet: sheetSchema.optional(),
+  side: z.literal('todo').optional(),
 })
 
 const tagSchema = z.object({ label: z.string().trim().min(1), emoji: z.string() })
