@@ -606,8 +606,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               <TagPicker ref="picker" :card-id="card.id" :editing="editing" :model-value="tags" @update:model-value="onTags" />
               <button class="mt-4 h-12 w-full rounded-xl bg-zinc-100 font-semibold" @click="picker?.addGroup()">{{ t('sheet.addGroup') }}</button>
             </div>
+            <!-- The keypad keeps what was typed for one owner; tapping another item while it is open starts it afresh. -->
             <ValuePad
               v-else-if="editor.kind === 'value' && pad"
+              :key="JSON.stringify(pad.owner)"
               :unit="pad.item.unit"
               :decimals="pad.item.decimals"
               :value="valueOf(pad.owner)?.value ?? null"
