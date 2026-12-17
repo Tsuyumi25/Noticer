@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Keyboard, Minus, Plus } from 'lucide-vue-next'
+import { Minus, Plus } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { locale, t } from '../../i18n/index.ts'
 
@@ -42,19 +42,18 @@ function nudge(sign: 1 | -1) {
   <div class="nbar">
     <div class="line">
       <button class="step" :aria-label="t('items.less')" @click="nudge(-1)"><Minus :size="24" /></button>
-      <div class="mid" :class="{ idle: value === null }">
+      <button class="mid" :class="{ idle: value === null }" :aria-label="t('items.keypad')" @click="emit('keypad')">
         <span class="iname">{{ label }}</span>
         <span class="val">
           {{ value === null ? '—' : format(value) }}<span class="u">{{ item.unit }}</span>
         </span>
-      </div>
+      </button>
       <button class="step" :aria-label="t('items.more')" @click="nudge(1)"><Plus :size="24" /></button>
     </div>
     <div class="cands">
       <button v-for="(c, i) in places" :key="i" class="cand" :class="{ on: c !== null && c === value }" :disabled="c === null" @click="c !== null && emit('set', c)">
         {{ c === null ? '' : format(c) }}
       </button>
-      <button class="cand kbd" :aria-label="t('items.keypad')" @click="emit('keypad')"><Keyboard :size="18" /></button>
     </div>
   </div>
 </template>
@@ -82,6 +81,7 @@ function nudge(sign: 1 | -1) {
   place-items: center;
   color: var(--color-indigo-700);
 }
+/* The number itself opens the keypad. */
 .mid {
   display: flex;
   overflow: hidden;
@@ -89,6 +89,10 @@ function nudge(sign: 1 | -1) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  border-radius: 12px;
+}
+.mid:active {
+  background: var(--color-zinc-100);
 }
 .iname {
   max-width: 100%;
@@ -121,7 +125,7 @@ function nudge(sign: 1 | -1) {
 }
 .cands {
   display: grid;
-  grid-template-columns: repeat(4, 1fr) 52px;
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   margin-top: 6px;
 }
@@ -133,11 +137,6 @@ function nudge(sign: 1 | -1) {
   background: var(--color-indigo-50);
   box-shadow: inset 0 0 0 2px var(--color-indigo-300);
   color: var(--color-indigo-800);
-}
-.kbd {
-  display: grid;
-  place-items: center;
-  color: var(--color-indigo-700);
 }
 button:disabled {
   opacity: 0.4;
