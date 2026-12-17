@@ -364,6 +364,7 @@ const api = new Hono<Env>()
     const source = copyOf === undefined ? undefined : config.cards.find((k) => k.id === copyOf)
     if (copyOf !== undefined && !source) return c.json({ error: `unknown card ${copyOf}` }, 404)
     if (source && source.root !== root) return c.json({ error: 'a copy keeps the root of the card it copies' }, 400)
+    if (!source && config.tagUnits[root] && !config.cards.some((k) => k.root === root)) return c.json({ error: `${root} carries a number, so no card locks it` }, 400)
     const taken = new Set([PURE_CARD, ...config.cards.map((k) => k.id)])
     const base = `card-${Date.now().toString(36)}`
     let id = base
@@ -520,6 +521,7 @@ const api = new Hono<Env>()
     const { unit } = c.req.valid('json')
     const config = c.var.store.read()
     if (unit !== null && !(unit in config.units)) return c.json({ error: `there is no unit ${unit}` }, 404)
+    if (unit !== null && config.cards.some((k) => k.root === tag)) return c.json({ error: `${tag} is a card's own tag and carries no number` }, 400)
     const tagUnits = { ...config.tagUnits }
     if (unit === null) delete tagUnits[tag]
     // A tag moving to another unit leaves behind what it kept for the old one.

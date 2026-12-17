@@ -128,12 +128,13 @@ describe('new cards', () => {
     expect(store.read().tagGroups['護膚']?.groups).toHaveLength(1)
   })
 
-  it('refuse a copy under another root, an unknown card to copy, and a blank name or root', async () => {
+  it('refuse a copy under another root, an unknown card to copy, a blank name or root, and a tag that carries a number', async () => {
     const { store, send } = setup()
     expect((await send('POST', '/api/cards', { name: 'x', emoji: '🙂', root: '體重', defaultTags: [], copyOf: 'practice' })).status).toBe(400)
     expect((await send('POST', '/api/cards', { name: 'x', emoji: '🙂', root: '體重', defaultTags: [], copyOf: 'nope' })).status).toBe(404)
     expect((await send('POST', '/api/cards', { name: ' ', emoji: '🙂', root: '體重', defaultTags: [] })).status).toBe(400)
     expect((await send('POST', '/api/cards', { name: 'x', emoji: '🙂', root: '', defaultTags: [] })).status).toBe(400)
+    expect((await send('POST', '/api/cards', { name: 'x', emoji: '🙂', root: '鋼琴', defaultTags: [] })).status).toBe(400)
     expect(store.read().cards).toHaveLength(4)
   })
 })
@@ -512,6 +513,8 @@ describe('numbers and units', () => {
     expect((await unit('家裡', '公里')).status).toBe(404)
     expect((await unit('家裡', '回')).status).toBe(204)
     expect(store.read().tagUnits['家裡']).toEqual({ unit: '回' })
+    expect((await unit('練習', '分鐘')).status).toBe(400)
+    expect((await unit('練習', null)).status).toBe(204)
     expect((await post(send, 'practice', ['家裡'], [{ tag: '家裡', value: 2, unit: '回' }], { 心情: '🙂' })).status).toBe(201)
     const judged = { ...unjudged, back: { span: 'day', measure: { kind: 'total', unit: '首' }, want: { kind: 'atLeast', n: 1 } } }
     expect((await send('PUT', '/api/cards/practice/rules', judged)).status).toBe(204)

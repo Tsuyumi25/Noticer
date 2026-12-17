@@ -7,6 +7,7 @@ import { api } from '../api.ts'
 import { t, tn } from '../i18n/index.ts'
 import { useSheetDrag } from '../sheetDrag.ts'
 import { isDesktop } from '../viewport.ts'
+import { configQuery } from '../queries.ts'
 import type { Discarded } from '../undo.ts'
 
 /** What a card in the making held when it was closed, to bring it back as it was. */
@@ -33,6 +34,9 @@ const { data: cards } = useQuery({
     return res.json()
   },
 })
+const { data: config } = useQuery(configQuery)
+/** A tag that carries a number takes no new card of its own. */
+const unitOf = (tag: string) => (usedBy.value.get(tag) ? undefined : config.value?.tagUnits[tag]?.unit)
 const { data: start } = useQuery({
   queryKey: ['pure'],
   queryFn: async () => {
@@ -214,9 +218,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               </button>
             </li>
             <li v-for="tag in candidates" :key="tag">
-              <button class="flex h-12 w-full items-center justify-between px-4" @click="chooseRoot(tag)">
+              <button class="flex h-12 w-full items-center justify-between px-4 disabled:text-zinc-400" :disabled="unitOf(tag) !== undefined" @click="chooseRoot(tag)">
                 <span>{{ rootEmoji.get(tag) ?? '' }} {{ tag }}</span>
-                <span v-if="usedBy.get(tag)" class="text-sm text-zinc-400">{{ tn('builder.cards', usedBy.get(tag)!) }}</span>
+                <span v-if="unitOf(tag) !== undefined" class="text-sm">{{ t('builder.hasUnit', { unit: unitOf(tag)! }) }}</span>
+                <span v-else-if="usedBy.get(tag)" class="text-sm text-zinc-400">{{ tn('builder.cards', usedBy.get(tag)!) }}</span>
               </button>
             </li>
           </ul>

@@ -234,6 +234,7 @@ function chooseUnit(tag: string) {
 const unitChoice = computed(() => ({
   units: Object.entries(config.value?.units ?? {}).map(([name, unit]) => ({ name, ...unit })),
   current: unitFor.value === null ? null : (config.value?.tagUnits[unitFor.value]?.unit ?? null),
+  locked: config.value?.cards.some((c) => c.root === unitFor.value) ?? false,
 }))
 
 /** Puts the tag into a unit for every card from now on, or takes it out; the record keeps everything else. */
@@ -626,6 +627,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
               v-else-if="editor.kind === 'units'"
               :units="unitChoice.units"
               :current="unitChoice.current"
+              :tag="unitFor ?? ''"
+              :locked="unitChoice.locked"
               :error="unitError"
               @choose="setUnit"
               @create="unitError = ''; openEditor('unit', false)"

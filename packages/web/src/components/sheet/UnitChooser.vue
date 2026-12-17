@@ -2,11 +2,13 @@
 import { Check, Plus } from 'lucide-vue-next'
 import { t } from '../../i18n/index.ts'
 
-/** One row per unit with how it keeps numbers; a tag already in one can also leave it and carry none. */
-defineProps<{
+/** One row per unit with how it keeps numbers; a tag already in one can also leave it and carry none. A card's own tag (`locked`) only leaves. */
+const props = defineProps<{
   units: { name: string; decimals: number; step: number }[]
   /** The unit the tag is in now. */
   current: string | null
+  tag: string
+  locked?: boolean
   error?: string
 }>()
 const emit = defineEmits<{ choose: [unit: string | null]; create: []; cancel: [] }>()
@@ -15,14 +17,15 @@ const emit = defineEmits<{ choose: [unit: string | null]; create: []; cancel: []
 <template>
   <div class="shrink-0 px-4">
     <ul class="divide-y divide-zinc-100">
-      <li v-for="u in units" :key="u.name">
+      <li v-if="props.locked" class="py-3 text-sm text-zinc-500">{{ t('units.rootTag', { tag: props.tag }) }}</li>
+      <li v-for="u in props.locked ? [] : units" :key="u.name">
         <button class="row" :class="{ on: u.name === current }" @click="u.name !== current && emit('choose', u.name)">
           <span class="min-w-0 flex-1 truncate">{{ u.name }}</span>
           <span class="shrink-0 text-sm text-zinc-400">{{ t('units.summary', { decimals: u.decimals, step: u.step }) }}</span>
           <Check v-if="u.name === current" :size="18" class="shrink-0" />
         </button>
       </li>
-      <li>
+      <li v-if="!props.locked">
         <button class="row text-indigo-600" @click="emit('create')"><Plus :size="18" />{{ t('units.new') }}</button>
       </li>
       <li v-if="current !== null">
