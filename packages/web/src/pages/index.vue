@@ -176,9 +176,10 @@ function closeStyle() {
   width: 56px;
   height: 56px;
   border-radius: 18px;
-  background: var(--color-zinc-900);
-  color: white;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+  border: 2px solid var(--color-indigo-300);
+  background: rgb(255 255 255 / 0.95);
+  color: var(--color-indigo-700);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
 }
 .side-switch .count {
   position: absolute;
@@ -189,6 +190,7 @@ function closeStyle() {
   padding: 0 5px;
   border-radius: 999px;
   background: var(--color-red-500);
+  color: white;
   font-size: 12px;
   font-weight: 700;
   line-height: 20px;
