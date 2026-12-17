@@ -109,15 +109,12 @@ const itemOf = (owner: string | null) => {
   const tag = owner ?? rootTag.value
   return inputs.value?.items.find((x) => x.tag === tag) ?? null
 }
-const isItem = (tag: string) => itemOf(tag) !== null
+/** A tag the bar can take: one that carries a unit, or one this record already holds a number on. */
+const isItem = (tag: string) => itemOf(tag) !== null || valueOf(tag) !== null
 /** The card's own number, when it is the bar's to set; the gauge card sets its own in cells. */
 const ownItem = computed(() => (productive ? null : itemOf(null)))
-/** Whether a number still has an owner that carries its unit; one that stopped carrying it loses it. */
-const taken = (v: EventValue) => itemOf(v.tag)?.unit === v.unit
-const amountOf = (owner: string | null, value: number) => {
-  const item = itemOf(owner)
-  return amountText(value, item?.unit ?? '', item?.decimals)
-}
+/** A number in the unit it was recorded in. */
+const amountOfValue = (v: EventValue) => amountText(v.value, v.unit, config.value?.units[v.unit]?.decimals)
 
 /** What the sheet holds, to tell whether closing throws anything away. */
 const state = () =>
@@ -139,20 +136,15 @@ const hand = ref<Hand | null>(null)
 const ownHand = () => (ownItem.value ? { owner: null } : null)
 
 // Once the card's tags, numbers and questions are in, the record starts: a new one with the card's own number and each
-// preselected item at what they last carried. Later the settings may change under it; a number whose owner no longer
-// carries its unit goes, and the rest of the record stays.
+// preselected item at what they last carried. Numbers keep the unit they were recorded in.
 watch(
   [inputs, tags, config],
   () => {
     const list = inputs.value
-    if (!list || tags.value === null || !config.value) return
-    if (ready.value) {
-      if (values.value.some((v) => !taken(v))) values.value = values.value.filter(taken)
-      return
-    }
+    if (!list || tags.value === null || !config.value || ready.value) return
     const recorded = props.event?.facts ?? {}
     choices.value = Object.fromEntries(list.choices.map((i) => [i.key, recorded[i.key] ?? null]))
-    if (props.event) values.value = props.event.values.filter(taken)
+    if (props.event) values.value = props.event.values
     else {
       const own = ownItem.value
       values.value = [
@@ -166,7 +158,7 @@ watch(
     hand.value = ownHand()
     if (props.draft) {
       choices.value = { ...props.draft.choices }
-      values.value = props.draft.values.filter(taken)
+      values.value = props.draft.values
     } else initial = state()
     ready.value = true
   },
@@ -208,16 +200,16 @@ function holdOwn() {
 function itemText(tag: string): string {
   if ((tags.value ?? []).includes(tag)) {
     const carried = valueOf(tag)
-    return carried ? amountOf(tag, carried.value) : ''
+    return carried ? amountOfValue(carried) : ''
   }
-  const last = itemOf(tag)?.default ?? null
-  return last === null ? '' : amountOf(tag, last)
+  const item = itemOf(tag)
+  return item?.default == null ? '' : amountText(item.default, item.unit, item.decimals)
 }
 
 const ownText = computed(() => {
   if (!ownItem.value) return null
   const own = valueOf(null)
-  return own ? amountOf(null, own.value) : `— ${ownItem.value.unit}`
+  return own ? amountOfValue(own) : `— ${ownItem.value.unit}`
 })
 
 // ---------- choosing a tag's unit ----------
@@ -271,7 +263,8 @@ const bar = computed(() => {
   const h = hand.value
   const item = h && itemOf(h.owner)
   if (!item) return null
-  return { label: h.owner ?? props.card.name, item, value: valueOf(h.owner)?.value ?? null }
+  const held = valueOf(h.owner)
+  return { label: h.owner ?? props.card.name, item, value: held?.unit === item.unit ? held.value : null }
 })
 /** The list keeps room under its end once the bar has come up, so the bar going down again moves nothing. */
 const barRoom = ref(false)

@@ -88,8 +88,8 @@ export interface ValueInput {
 export type ValuesResult = { ok: true; values: EventValue[] } | { ok: false; status: 400; error: string }
 
 /**
- * Reads a record's numbers: each on a tag the record carries, or on the record itself through the card's own tag, in the
- * unit that tag carries, at that unit's decimals, one per owner.
+ * Reads a record's numbers: each on a tag the record carries, or on the record itself, in any unit there is, at that
+ * unit's decimals, one per owner. The unit a tag carries is only what its number starts in.
  */
 export function readValues(config: Config, card: CardConfig, tags: string[], given: ValueInput[]): ValuesResult {
   const values: EventValue[] = []
@@ -99,11 +99,10 @@ export function readValues(config: Config, card: CardConfig, tags: string[], giv
     if (tag !== null && !tags.includes(tag)) return { ok: false, status: 400, error: `${tag} carries a number but this record does not carry it` }
     if (taken.has(tag)) return { ok: false, status: 400, error: tag === null ? 'a record takes one number of its own' : `${tag} takes one number` }
     taken.add(tag)
-    const owner = tag ?? card.root
-    const unit = config.tagUnits[owner]?.unit
-    if (unit === undefined) return { ok: false, status: 400, error: `${owner} carries no number` }
-    if (unit !== item.unit) return { ok: false, status: 400, error: `${owner} carries its number in ${unit}` }
-    const { decimals } = config.units[unit]!
+    const { unit } = item
+    const kept = config.units[unit]
+    if (kept === undefined) return { ok: false, status: 400, error: `there is no unit ${unit}` }
+    const { decimals } = kept
     if (item.value < 0 || Number(item.value.toFixed(decimals)) !== item.value) {
       return { ok: false, status: 400, error: `${unit} takes a non-negative number with at most ${decimals} decimals` }
     }

@@ -194,7 +194,7 @@ describe('editing an event', () => {
     ])
   })
 
-  it('refuses a future time, a unit the root does not offer, a number on a tag it does not carry, and unknown events', async () => {
+  it('refuses a future time, a unit there is not, a number on a tag it does not carry, and unknown events', async () => {
     const { db, send, event } = await recorded()
     const body = { note: '', tags: ['鋼琴'], values: [{ tag: '鋼琴', value: 20, unit: '分鐘' }], eventAt: event.eventAt, facts: { 心情: '🙂' } }
     expect((await send('PUT', `/api/events/${event.id}`, { ...body, eventAt: event.eventAt + 3600 })).status).toBe(400)
@@ -461,7 +461,7 @@ describe('numbers and units', () => {
     })
   })
 
-  it('rejects extra decimals, negatives, a unit the root does not offer, a tag it does not carry, and a second number on one owner', async () => {
+  it('rejects extra decimals, negatives, a unit there is not, a tag it does not carry, and a second number on one owner', async () => {
     const { db, send } = setup()
     expect((await post(send, 'weight', [], [{ value: 50.25, unit: 'kg' }])).status).toBe(400)
     expect((await post(send, 'weight', [], [{ value: -1, unit: 'kg' }])).status).toBe(400)
@@ -476,12 +476,14 @@ describe('numbers and units', () => {
     expect(allEvents(db)).toHaveLength(1)
   })
 
-  it('takes a number only on a tag that carries one, in that tag’s unit, and the record’s own in its card’s tag’s', async () => {
+  it('takes a number on any tag the record carries and on the record itself, in any unit, and keeps the unit it came in', async () => {
     const { db, send } = setup()
-    expect((await post(send, 'practice', ['鋼琴'], [{ tag: '鋼琴', value: 3, unit: '首' }], { 心情: '🙂' })).status).toBe(400)
-    expect((await post(send, 'practice', ['家裡'], [{ tag: '家裡', value: 3, unit: '回' }], { 心情: '🙂' })).status).toBe(400)
-    expect((await post(send, 'practice', ['鋼琴'], [{ value: 30, unit: '分鐘' }, { tag: '鋼琴', value: 20, unit: '分鐘' }], { 心情: '🙂' })).status).toBe(400)
-    expect(allEvents(db)).toHaveLength(0)
+    expect((await post(send, 'practice', ['鋼琴', '家裡'], [{ value: 30, unit: '分鐘' }, { tag: '鋼琴', value: 3, unit: '首' }, { tag: '家裡', value: 2, unit: '回' }], { 心情: '🙂' })).status).toBe(201)
+    expect(allEvents(db)[0]?.values).toEqual([
+      { tag: null, value: 30, unit: '分鐘' },
+      { tag: '鋼琴', value: 3, unit: '首' },
+      { tag: '家裡', value: 2, unit: '回' },
+    ])
   })
 
   it('starts the card’s own number at the latest by when it happened, offering the ones that come back most', async () => {
